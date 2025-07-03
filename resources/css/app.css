@@ -1,0 +1,14 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+    font-family: "RussoOne-Regular";
+    src: url("../../public/fonts/RussoOne-Regular.ttf") format("truetype");
+}
+
+
+/* Создаем класс, который будет применять эту анимацию */
+.is-updating {
+  animation: flash-background 1.5s ease-out;
+}

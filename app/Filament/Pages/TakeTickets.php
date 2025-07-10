@@ -59,14 +59,9 @@ class TakeTickets extends Page
     public function mount()
     {
         //     $this->testBool = in_array(auth()->user()->id,[5,2]);
-        $this->allowServicesIds = Auth::user()->services->pluck('id');
-        $this->tickets = Ticket::with('service')
-            ->whereIn('service_id', $this->allowServicesIds)
-            ->where('status', Ticket::STATUS_WAITING)
-            ->whereDate('created_at', Carbon::today())
-            ->orderBy('id')
-            ->limit(20)
-            ->get();
+        $this->allowServicesIds = Auth::user()->services->pluck('id')->toArray();
+     //   dd($this->allowServicesIds);
+        $this->updateWaitingList();
         $this->ticketsCount = Ticket::where('operator_id', Auth::user()->id)->whereDate('created_at', Carbon::today())->count();
     }
 
@@ -132,14 +127,16 @@ class TakeTickets extends Page
 
     public function recordUpdated()
     {
-        $this->tickets = Ticket::with('service')
-            ->whereIn('service_id', $this->allowServicesIds)
-            ->where('status', Ticket::STATUS_WAITING)
-            ->whereDate('created_at', Carbon::today())
-            ->orderBy('id')
-            ->limit(20)
-            ->get();
+        $this->updateWaitingList();
     }
+
+    protected function updateWaitingList(): void
+{
+    // Теперь запрос выглядит гораздо чище!
+    $this->tickets = Ticket::waitingForOperator($this->allowServicesIds)
+                           ->limit(20)
+                           ->get();
+}
 
     public function getFirstTicket()
     {

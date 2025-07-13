@@ -26,7 +26,7 @@
                         <div class="mx-auto my-6">
                             <img src="data:image/png;base64, {!! base64_encode(QrCode::format('png')->style('dot')->eye('circle')->size(200)->margin(1)->generate(route('ticket-create',$service))) !!} ">
                         </div>
-                        <!-- <a href="{{ route('ticket-create',['service'=>$service])}}" target="_blank">go</a> -->
+                        <a href="{{ route('ticket-create',['service'=>$service])}}" target="_blank">go</a>
                     </div>
                 @endforeach
             </div>

@@ -29,7 +29,7 @@ class QueueUpdated implements ShouldBroadcast
     public function broadcastOn(): array
     {
         return [
-            new PrivateChannel('queue.' . $this->service_id),
+            new Channel('queue.' . $this->service_id),
         ];
     }
 }

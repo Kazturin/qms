@@ -109,20 +109,19 @@
             });
 
         
-            Echo.private(`ticket.{{ $ticket_key }}`)
+            Echo.channel(`ticket.{{ $ticket_key }}`)
             .subscribed(() => {
-                console.log('Subscribed to private.ticket.{{ $ticket_key }}');
+                console.log('Subscribed to ticket.{{ $ticket_key }}');
             }).listen('TicketCalled', (e) => {
                     // Livewire автоматически обновит компонент, так как он слушает это событие.
                     // Можно оставить console.log для отладки.
-                    console.log('TicketCalled event received via Echo:', e);
                     Livewire.dispatch('ticket-called');
                     Echo.leave('ticket.{{ $ticket_key }}');
                     Echo.leave('queue.{{ $ticket->service_id }}');
                 });
 
             
-        Echo.private(`queue.{{ $ticket->service_id }}`)
+        Echo.channel(`queue.{{ $ticket->service_id }}`)
             .subscribed(() => {
                 console.log('Subscribed to queue.{{ $ticket->service_id }}');
             })

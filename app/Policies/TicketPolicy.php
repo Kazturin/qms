@@ -32,15 +32,7 @@ class TicketPolicy
     public function view(User $user, Ticket $ticket)
     {
         return $user->hasRole(RolesEnum::OPERATOR)
-            && (
-                $ticket->owner_id === $user->id
-                ||
-                $ticket->responsible_id === $user->id
-                ||
-                $ticket->project->users()->where('users.id', auth()->user()->id)->count()
-                ||
-                $ticket->project->owner_id === $user->id
-            );
+            && $ticket->operator_id === $user->id;
     }
 
     /**
@@ -64,15 +56,7 @@ class TicketPolicy
     public function update(User $user, Ticket $ticket)
     {
         return $user->hasRole(RolesEnum::OPERATOR)
-            && (
-                $ticket->owner_id === $user->id
-                ||
-                $ticket->responsible_id === $user->id
-                ||
-                $ticket->project->users()->where('users.id', auth()->user()->id)->count()
-                ||
-                $ticket->project->owner_id === $user->id
-            );
+            && $ticket->operator_id === $user->id;
     }
 
     /**

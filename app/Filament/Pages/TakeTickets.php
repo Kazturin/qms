@@ -94,7 +94,9 @@ class TakeTickets extends Page
             // Отправляем событие и обновляем UI
             // TicketUpdatedEvent::dispatch($ticket);
 
-            TicketCalled::dispatch($ticket);
+        //    TicketCalled::dispatch($ticket);
+
+            event(new TicketCalled($ticket));
             //   event(new TicketCalled(ticket: $ticket));
             event(new TicketDisplayUpdatedEvent([
                 'number' => $ticket->number,

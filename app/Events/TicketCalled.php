@@ -30,7 +30,7 @@ class TicketCalled implements ShouldBroadcast
     public function broadcastOn(): array
     {
         return [
-            new PrivateChannel('ticket.' . $this->ticket->key),
+            new Channel('ticket.' . $this->ticket->key),
         ];
     }
 }

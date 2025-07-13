@@ -19,7 +19,24 @@ class UserResource extends Resource
 {
     protected static ?string $model = User::class;
 
-    protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
+    protected static ?string $navigationIcon = 'heroicon-o-user-group';
+
+    protected static ?int $navigationSort = 4;
+
+    public static function getModelLabel(): string
+    {
+        return __('User');
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('Users');
+    }
+
+    public static function getPluralLabel(): ?string
+    {
+        return static::getNavigationLabel();
+    }
 
     public static function form(Form $form): Form
     {
@@ -29,10 +46,6 @@ class UserResource extends Resource
                     ->label(__('Fullname'))
                     ->required()
                     ->maxLength(255),
-                Forms\Components\TextInput::make('login')
-                    ->alphaDash()
-                    ->required()
-                    ->maxLength(50),
                 Forms\Components\TextInput::make('email')
                     ->required()
                     ->maxLength(50),

@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\RolesEnum;
 use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
@@ -17,6 +18,6 @@ class ServicePolicy
      */
     public function viewAny(User $user)
     {
-        return $user->hasRole(['Admin','Manager']);
+        return $user->hasRole([RolesEnum::ADMIN, RolesEnum::MANAGER]);
     }
 }

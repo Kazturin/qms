@@ -20,11 +20,22 @@ class TicketResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
 
-     protected static ?string $navigationLabel = 'Талоны';
+    protected static ?int $navigationSort = 3;
 
-    protected static ?string $modelLabel = 'Талоны';
+    public static function getModelLabel(): string
+    {
+        return __('Ticket');
+    }
 
-    protected static ?string $pluralModelLabel = 'Талоны';
+    public static function getNavigationLabel(): string
+    {
+        return __('Tickets');
+    }
+
+    public static function getPluralLabel(): ?string
+    {
+        return static::getNavigationLabel();
+    }
 
     public static function form(Form $form): Form
     {

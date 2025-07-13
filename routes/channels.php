@@ -2,6 +2,7 @@
 
 use App\Models\Ticket;
 use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Facades\Log;
 
 Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
     return true;
@@ -12,7 +13,7 @@ Broadcast::channel('private.ticket.created', function ($user) {
 });
 
 Broadcast::channel('ticket.{ticketKey}', function ($user, $ticketKey) {
-    
+    Log::info('Проверка авторизации канала');
     return true;
   //  return Ticket::where('key', $ticketKey)->exists();
 });

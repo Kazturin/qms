@@ -19,6 +19,23 @@ class ServiceResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
 
+    protected static ?int $navigationSort = 1;
+
+    public static function getModelLabel(): string
+    {
+        return __('Service');
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('Services');
+    }
+
+    public static function getPluralLabel(): ?string
+    {
+        return static::getNavigationLabel();
+    }
+
     public static function form(Form $form): Form
     {
         return $form
@@ -34,16 +51,6 @@ class ServiceResource extends Resource
                     ->regex('/^[a-zA-Z]+$/')
                     ->maxLength(10),
             ]);
-    }
-
-    public static function getModelLabel(): string
-    {
-        return __('Service');
-    }
-
-    public static function getNavigationLabel(): string
-    {
-        return __('Services');
     }
 
     public static function table(Table $table): Table

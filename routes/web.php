@@ -2,6 +2,18 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\SiteController;
+use Illuminate\Support\Facades\Cookie;
+
+Route::post('admin/language', function () {
+
+  $locale = request()->input('locale');
+ // dd($locale);
+  if (in_array($locale, ['kk', 'ru'])) {
+    Cookie::queue('locale', $locale, 4320); 
+      app()->setLocale($locale);
+  }
+  return redirect()->back();
+})->name('filament.admin.language');
 
 Route::controller(SiteController::class)->group(function () {
     Route::get('/', 'services')->name('services');

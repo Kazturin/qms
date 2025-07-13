@@ -16,12 +16,15 @@ use Filament\Tables\Table;
 use Illuminate\Bus\UniqueLock;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Validation\Rules\Unique;
 
 class OperatorServiceResource extends Resource
 {
     protected static ?string $model = OperatorService::class;
 
-    protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
+    protected static ?string $navigationIcon = 'heroicon-o-cog-6-tooth';
+    protected static bool $hasTitleCaseModelLabel = false;
+    protected static ?int $navigationSort = 2;
 
      public static function getModelLabel(): string
     {
@@ -50,11 +53,11 @@ class OperatorServiceResource extends Resource
                     ->label('Қызмет')
                     ->required()
                     ->options(fn() => Service::pluck('name', 'id')->toArray())
-                    ->unique( function (Role $role, callable $get) {
-                        return $role
-                            ->where('operator_id', $get('operator_id'))
+                    ->unique('operator_services', 'service_id', null, true, function($rule, callable $get){
+        return $rule->where('operator_id', $get('operator_id'))
                             ->where('service_id', $get('service_id'));
-                    }, ignoreRecord: true),
+    })
+            ->required(),
             ]);
     }
 
@@ -66,7 +69,8 @@ class OperatorServiceResource extends Resource
                     ->label('Оператор')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('service.name')
-                ->Label(__('Service')),
+                ->Label(__('Service'))
+                ->searchable(),
             ])
             ->filters([
                 //

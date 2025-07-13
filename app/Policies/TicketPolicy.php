@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\RolesEnum;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
@@ -18,7 +19,7 @@ class TicketPolicy
      */
     public function viewAny(User $user)
     {
-        return $user->can('List tickets');
+        return $user->hasRole(RolesEnum::OPERATOR);
     }
 
     /**
@@ -30,7 +31,7 @@ class TicketPolicy
      */
     public function view(User $user, Ticket $ticket)
     {
-        return $user->can('View ticket')
+        return $user->hasRole(RolesEnum::OPERATOR)
             && (
                 $ticket->owner_id === $user->id
                 ||
@@ -62,7 +63,7 @@ class TicketPolicy
      */
     public function update(User $user, Ticket $ticket)
     {
-        return $user->can('Update ticket')
+        return $user->hasRole(RolesEnum::OPERATOR)
             && (
                 $ticket->owner_id === $user->id
                 ||
@@ -83,6 +84,6 @@ class TicketPolicy
      */
     public function delete(User $user, Ticket $ticket)
     {
-        return $user->can('Delete ticket');
+        return $user->hasRole(RolesEnum::OPERATOR);
     }
 }

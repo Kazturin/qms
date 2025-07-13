@@ -27,7 +27,7 @@
             <p class="text-4xl sm:text-5xl font-bold text-yellow-700">
               {{ $this->peopleAhead }}
             </p>
-            <p class="text-md sm:text-lg text-gray-500 mt-3">Пожалуйста, ожидайте вызова.</p>
+            <p class="text-md sm:text-lg text-gray-500 mt-3">Шақыруды күтіңіз.</p>
           </div>
           @else
           <div class="mb-8 p-6 bg-green-100 rounded-xl border-4 border-green-500 animate-bounce-in">
@@ -35,7 +35,7 @@
             <p class="text-3xl sm:text-4xl font-extrabold text-green-700">
                № {{ $ticket->operator->number }} - үстелге шақырды
             </p>
-            <p class="text-lg sm:text-xl text-green-600 mt-4">Пожалуйста, подойдите.</p>
+            <!-- <p class="text-lg sm:text-xl text-green-600 mt-4">Пожалуйста, подойдите.</p> -->
           </div>
         @endif
 

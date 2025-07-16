@@ -106,11 +106,20 @@ document.addEventListener('DOMContentLoaded', () => {
         updateButtonState();
     });
 });
-
+function showBrowserNotification(title, options) {
+  console.log('Showing notification:', title, options);
+    const notification = new Notification(title, options);
+    
+    notification.onclick = () => {
+        // При клике на уведомление можно, например, переключиться на вкладку сайта
+        window.parent.focus();
+        notification.close();
+    };
+}
 
     document.addEventListener('livewire:initialized', () => {
         Livewire.on('show-notification', event => {
-            const { title, body } = event;
+            const { title, body } = event[0];
 
             console.log('Notification event received:', event);
 

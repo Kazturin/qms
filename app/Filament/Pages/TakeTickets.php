@@ -91,6 +91,8 @@ class TakeTickets extends Page
             $ticket->status = Ticket::STATUS_IN_PROGRESS;
             $ticket->save();
 
+                           
+
             // Отправляем событие и обновляем UI
             // TicketUpdatedEvent::dispatch($ticket);
 
@@ -117,6 +119,7 @@ class TakeTickets extends Page
 
             
         }, 3);
+         
     }
 
     public function closeTicket()

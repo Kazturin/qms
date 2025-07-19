@@ -1,6 +1,4 @@
-{{-- resources/views/livewire/ticket-display.blade.php --}}
 <div>
-    {{-- Блок 1: Уведомление о потере соединения --}}
     @if(!$isConnected)
         <div class="fixed top-0 left-0 right-0 bg-red-600 text-white text-center p-2 z-50 animate-pulse">
             Соединение с сервером потеряно. Пытаемся переподключиться...
@@ -26,16 +24,7 @@
             </p>
             <p class="text-md sm:text-lg text-gray-500 mt-3">Шақыруды күтіңіз.</p>
           </div>
-          @else
-          <div class="mb-8 p-6 bg-green-100 rounded-xl border-4 border-green-500 animate-bounce-in">
-            <p class="text-2xl sm:text-3xl text-green-800 font-bold mb-3">Сізді </p>
-            <p class="text-3xl sm:text-4xl font-extrabold text-green-700">
-               № {{ $ticket->operator->number }} - үстелге шақырды
-            </p>
-            <!-- <p class="text-lg sm:text-xl text-green-600 mt-4">Пожалуйста, подойдите.</p> -->
-          </div>
-        @endif
-        <div wire:ignore>
+          <div wire:ignore data-ticket-id="{{ $ticket->id }}">
           <button
             id="enable-notifications-btn"
             class="mt-6 w-full py-3 px-6 bg-indigo-600 text-white font-semibold rounded-full shadow-lg hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-500 focus:ring-opacity-50 transition duration-300 ease-in-out transform hover:-translate-y-1 hover:scale-105"
@@ -46,6 +35,15 @@
             Хабарландыру алу бұғатталған 🚫 (браузер параметрлерінде рұқсат етіңіз)
           </p>
         </div>
+          @else
+          <div class="mb-8 p-6 bg-green-100 rounded-xl border-4 border-green-500 animate-bounce-in">
+            <p class="text-2xl sm:text-3xl text-green-800 font-bold mb-3">Сізді </p>
+            <p class="text-3xl sm:text-4xl font-extrabold text-green-700">
+               № {{ $ticket->operator->number }} - үстелге шақырды
+            </p>
+            <!-- <p class="text-lg sm:text-xl text-green-600 mt-4">Пожалуйста, подойдите.</p> -->
+          </div>
+        @endif
         
 
         <div class="text-gray-500 text-sm sm:text-base mt-8 pt-4 border-t-2 border-gray-200">
@@ -59,74 +57,146 @@
 {{-- Блок 3: JavaScript --}}
 @if($ticket && $ticket->isWaiting())
 @push('scripts')
-@vite(['resources/js/app.js', 'resources/js/sw.js'])
+@vite(['resources/js/app.js'])
 <script>
 
-
 document.addEventListener('DOMContentLoaded', () => {
+    const vapidPublicKey = 'BFapRWFiGtF9bEMkbx0hD3Bi0L9L6T9ybga6dDW792FPBy4O8rFc2j1WJM1kr9iJhWueTA3UBEEvbjV5EIr1Nyo';
     const notificationBtn = document.getElementById('enable-notifications-btn');
     const notifyDeniedText = document.getElementById('notify-denied');
+    // Получаем ID талона из родительского блока
+    const ticketInfoContainer = document.querySelector('[data-ticket-id]');
+    const ticketId = ticketInfoContainer ? ticketInfoContainer.dataset.ticketId : null;
 
-    // Проверяем, поддерживает ли браузер уведомления
-    if (!('Notification' in window)) {
-      console.log('This browser does not support notifications.');
-        notificationBtn.style.display = 'none'; // Скрываем кнопку, если не поддерживается
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+        console.warn('Push-уведомления не поддерживаются этим браузером.');
+        if(notificationBtn) notificationBtn.style.display = 'none';
         return;
     }
-
-    // Функция для обновления состояния кнопки
-    const updateButtonState = () => {
-        if (Notification.permission === 'granted') {
-            notificationBtn.style.display = 'none'; 
-        } else if (Notification.permission === 'denied') {
-            notificationBtn.style.display = 'none'; 
-            notifyDeniedText.style.display = 'block';
-        } else {
-            notificationBtn.textContent = 'Включить уведомления';
-            notificationBtn.disabled = false;
-        }
-    };
     
-    // Обновляем состояние кнопки при загрузке страницы
-    updateButtonState();
+    // *** КЛЮЧЕВАЯ ЧАСТЬ: ГЛАВНАЯ ФУНКЦИЯ ИНИЦИАЛИЗАЦИИ ***
+    async function initializePushNotifications() {
+        try {
+            await navigator.serviceWorker.register('/sw.js');
+            console.log('Service Worker зарегистрирован.');
 
-    // Запрашиваем разрешение при клике
-    notificationBtn.addEventListener('click', async () => {
-        // Запрашиваем разрешение. await ждет ответа пользователя.
-        const permission = await Notification.requestPermission();
-        
-        if (permission === 'granted') {
-            console.log('Permission for notifications was granted.');
-            new Notification('Рақмет!', { body: 'Енді сіз хабарландыру аласыз.' });
-        } else {
-            console.log('Permission for notifications was denied.');
-        }
+            const permission = Notification.permission;
+            console.log('Текущее разрешение на уведомления:', permission);
 
-        // Обновляем состояние кнопки после ответа пользователя
-        updateButtonState();
-    });
-});
-function showBrowserNotification(title, options) {
-  console.log('Showing notification:', title, options);
-    const notification = new Notification(title, options);
-    
-    notification.onclick = () => {
-        // При клике на уведомление можно, например, переключиться на вкладку сайта
-        window.parent.focus();
-        notification.close();
-    };
-}
-
-    document.addEventListener('livewire:initialized', () => {
-        Livewire.on('show-notification', event => {
-            const { title, body } = event[0];
-
-            console.log('Notification event received:', event);
-
-            if (Notification.permission === 'granted') {
-                showBrowserNotification(title, { body: body, tag: 'ticket-notification' });
+            if (permission === 'granted') {
+                // Если разрешение уже есть, сразу отправляем подписку на сервер
+                console.log('Разрешение уже предоставлено. Проверяем и отправляем подписку.');
+                await subscribeUser();
             }
+            
+            // В любом случае обновляем состояние кнопки
+            updateButtonState();
+
+        } catch (error) {
+            console.error('Ошибка при инициализации Push-уведомлений:', error);
+        }
+    }
+
+    // Запускаем инициализацию при загрузке страницы
+    initializePushNotifications();
+
+    async function updateButtonState() {
+        const permission = Notification.permission;
+        if (!notificationBtn) return; // Кнопки может не быть, если талон уже вызван
+
+        if (permission === 'denied') {
+            notificationBtn.style.display = 'none';
+            notifyDeniedText.style.display = 'block';
+        } else if (permission === 'granted') {
+            // Просто скрываем кнопку, т.к. подписка уже должна быть обработана
+            notificationBtn.style.display = 'none';
+            notifyDeniedText.style.display = 'none';
+        } else { // default
+            notificationBtn.style.display = 'block';
+            notifyDeniedText.style.display = 'none';
+        }
+    }
+
+    if(notificationBtn) {
+        notificationBtn.addEventListener('click', async () => {
+            const permission = await Notification.requestPermission();
+            if (permission === 'granted') {
+                await subscribeUser();
+            }
+            updateButtonState();
         });
+    }
+
+    async function subscribeUser() {
+        if (!ticketId) {
+            console.error('Не найден ID талона для подписки!');
+            return;
+        }
+
+        try {
+            const registration = await navigator.serviceWorker.ready;
+            // Сначала пытаемся получить существующую подписку
+            let subscription = await registration.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlBase64ToUint8Array(vapidPublicKey)
+                });
+
+            // Отправляем подписку и ID талона на сервер
+            const response =  await fetch('/push-subscriptions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+                },
+                body: JSON.stringify({
+                    subscription: subscription,
+                    subscribable_id: Number(ticketId)
+                })
+            });
+            console.log('Подписка отправлена на сервер:', response.ok);
+
+            if(response.ok) {
+                console.log('Подписка для талона ' + ticketId + ' успешно сохранена/обновлена.');
+            updateButtonState(); // Обновляем UI после успешной операции
+            }
+
+            if(response.status !== 200) {
+                throw new Error('Ошибка при отправке подписки на сервер: ' + response.statusText);
+            }
+            
+            
+
+        } catch (error) {
+            if (Notification.permission === 'denied') {
+                 console.warn('Разрешение на уведомления было отклонено.');
+            } else {
+                console.error('Ошибка подписки пользователя:', error);
+            }
+            updateButtonState(); // Обновляем UI даже в случае ошибки
+        }
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+        const padding = '='.repeat((4 - base64String.length % 4) % 4);
+        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const rawData = window.atob(base64);
+        const outputArray = new Uint8Array(rawData.length);
+        for (let i = 0; i < rawData.length; ++i) {
+            outputArray[i] = rawData.charCodeAt(i);
+        }
+        return outputArray;
+    }
+});
+    document.addEventListener('livewire:initialized', () => {
+        // Livewire.on('show-notification', event => {
+        //     const { title, body } = event[0];
+
+        //     console.log('Notification event received:', event);
+
+        //     if (Notification.permission === 'granted') {
+        //         showBrowserNotification(title, { body: body, tag: 'ticket-notification' });
+        //     }
+        // });
         if (typeof Echo !== 'undefined' && window.Pusher) {
             
             // Отслеживаем состояние соединения
@@ -142,7 +212,6 @@ function showBrowserNotification(title, options) {
                     Livewire.dispatch('connection-lost');
                 }
             });
-
         
             Echo.channel(`ticket.{{ $ticket_key }}`)
             .subscribed(() => {
@@ -160,7 +229,7 @@ function showBrowserNotification(title, options) {
             })
             .listen('QueueUpdated', (e) => {
                 Livewire.dispatch('tickets-updated');
-                const counterElement = document.getElementById('people-ahead-counter');
+              //  const counterElement = document.getElementById('people-ahead-counter');
             });
        
         }

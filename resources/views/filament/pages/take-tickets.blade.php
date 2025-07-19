@@ -62,22 +62,22 @@
     </div>
 
     @push('scripts')
-        <script src="/js/notification.js"></script>
+        <!-- <script src="/js/notification.js"></script> -->
 
         @vite(['resources/js/app.js'])
         <script type="module">
 
-            window.Notifi.requestPermission();
+            // window.Notifi.requestPermission();
 
             var allowIds = @json($allowServicesIds);
             console.log(allowIds);
 
             const channel = Echo.private('private.ticket.created');
             const channel2 = Echo.channel('public.test.updated');
-            if ('serviceWorker' in navigator) {
-                navigator.serviceWorker
-                    .register('/sw.js')
-            }
+            // if ('serviceWorker' in navigator) {
+            //     navigator.serviceWorker
+            //         .register('/sw.js')
+            // }
             let list = document.getElementById("body");
             let btn = document.getElementById('btn');
             channel.subscribed(()=>{
@@ -113,11 +113,11 @@
                 console.log('Received update:', event);
                 Livewire.dispatch('record-updated');
 
-                if (list.childElementCount === 0 && !btn.hasAttribute('disabled')) {
-                    if (window.Notifi?.permission === "granted") {
-                        new window.Notifi("Электронды кезек", { body: "Жаңа талон" });
-                    }
-                }
+                // if (list.childElementCount === 0 && !btn.hasAttribute('disabled')) {
+                //     if (window.Notifi?.permission === "granted") {
+                //         new window.Notifi("Электронды кезек", { body: "Жаңа талон" });
+                //     }
+                // }
             });
     });
 

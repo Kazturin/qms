@@ -3,9 +3,11 @@
 namespace App\Livewire;
 
 use App\Events\QueueUpdated;
+use App\Models\PushSubscription;
 use App\Models\Ticket;
+use App\Notifications\TicketCalledNotification;
 use Carbon\Carbon;
-use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Component;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
@@ -16,7 +18,7 @@ class TicketDisplay extends Component
 
     public bool $isConnected = true;
     public $count = 0;
-     public ?string $ticket_key = null; 
+    public ?string $ticket_key = null; 
 
     // protected $listeners = ['disconnectedd'];
 
@@ -60,11 +62,6 @@ class TicketDisplay extends Component
         return view('livewire.ticket-display');
     }
 
-    // public function checkTicketStatus(){
-    //    // dd('test');
-    //     $this->sendNotification();
-    // }
-
     #[On('connection-restored')]
 public function markAsConnected()
 {
@@ -80,8 +77,11 @@ public function markAsDisconnected()
  #[On('ticket-called')]
 public function handleTicketCalled()
 {
-    $this->ticket->refresh();
-    $this->sendNotification();
+   
+    $this->ticket->notify(new TicketCalledNotification($this->ticket));
+    $this->ticket->pushSubscriptions()->delete();
+
+     $this->ticket->refresh();
 }
 
        #[On('tickets-updated')]
@@ -89,13 +89,12 @@ public function handleTicketCalled()
     {
         unset($this->peopleAhead);
     }
-    public function sendNotification()
-    {
+    // public function sendNotification()
+    // {
 
-        $this->dispatch('show-notification', [
-            'title' => 'Электронды кезек',
-            'body' => 'Сіздің кезегіңіз келді! Сізді №' . $this->ticket->operator->number . ' үстелге шақырады.',
-        ]);
-    }
-
+    //     $this->dispatch('show-notification', [
+    //         'title' => 'Электронды кезек',
+    //         'body' => 'Сіздің кезегіңіз келді! Сізді №' . $this->ticket->operator->number . ' үстелге шақырады.',
+    //     ]);
+    // }
 }

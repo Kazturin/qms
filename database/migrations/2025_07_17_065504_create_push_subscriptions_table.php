@@ -11,10 +11,13 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('operator_services', function (Blueprint $table) {
+        Schema::create('push_subscriptions', function (Blueprint $table) {
             $table->id();
-            $table->foreignIdFor(\App\Models\User::class,'operator_id');
-            $table->foreignIdFor(\App\Models\Service::class,'service_id');
+            $table->morphs('subscribable');
+            $table->string('endpoint', 500)->unique();
+            $table->string('public_key')->nullable();
+            $table->string('auth_token')->nullable();
+            $table->string('content_encoding')->nullable();
             $table->timestamps();
         });
     }
@@ -24,6 +27,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('operator_services');
+        Schema::dropIfExists('push_subscriptions');
     }
 };

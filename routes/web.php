@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PushSubscriptionController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\SiteController;
 use Illuminate\Support\Facades\Cookie;
@@ -22,4 +23,6 @@ Route::controller(SiteController::class)->group(function () {
     Route::any('/ticket/{key}', 'ticket')->name('ticket');
     Route::get('/display', 'display')->name('display');
 });
+
+Route::post('/push-subscriptions', [PushSubscriptionController::class, 'store']);
 

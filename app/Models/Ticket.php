@@ -4,11 +4,15 @@ namespace App\Models;
 
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Notifications\Notifiable;
+use NotificationChannels\WebPush\HasPushSubscriptions;
 
 class Ticket extends Model
 {
+    use Notifiable, HasPushSubscriptions;
 
     protected $fillable = [
         'number',
@@ -63,4 +67,5 @@ class Ticket extends Model
     //         return false;
     //     });
     // }
+
 }

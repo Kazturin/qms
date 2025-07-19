@@ -5,8 +5,10 @@ namespace App\Livewire;
 use App\Events\QueueUpdated;
 use App\Models\PushSubscription;
 use App\Models\Ticket;
+use App\Notifications\PrepareForCallNotification;
 use App\Notifications\TicketCalledNotification;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Component;
 use Livewire\Attributes\Computed;
@@ -87,14 +89,10 @@ public function handleTicketCalled()
        #[On('tickets-updated')]
      public function refreshPeopleAhead()
     {
+        if(((int)$this->peopleAhead-1)===1)
+        {
+            $this->ticket->notify(new PrepareForCallNotification($this->ticket));
+        }
         unset($this->peopleAhead);
     }
-    // public function sendNotification()
-    // {
-
-    //     $this->dispatch('show-notification', [
-    //         'title' => 'Электронды кезек',
-    //         'body' => 'Сіздің кезегіңіз келді! Сізді №' . $this->ticket->operator->number . ' үстелге шақырады.',
-    //     ]);
-    // }
 }

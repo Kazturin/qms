@@ -61,7 +61,7 @@
 <script>
 
 document.addEventListener('DOMContentLoaded', () => {
-    const vapidPublicKey = 'BFapRWFiGtF9bEMkbx0hD3Bi0L9L6T9ybga6dDW792FPBy4O8rFc2j1WJM1kr9iJhWueTA3UBEEvbjV5EIr1Nyo';
+     const vapidPublicKey = '{{ config("webpush.vapid.public_key") }}';
     const notificationBtn = document.getElementById('enable-notifications-btn');
     const notifyDeniedText = document.getElementById('notify-denied');
     // Получаем ID талона из родительского блока
@@ -72,6 +72,16 @@ document.addEventListener('DOMContentLoaded', () => {
         console.warn('Push-уведомления не поддерживаются этим браузером.');
         if(notificationBtn) notificationBtn.style.display = 'none';
         return;
+    }
+
+    if(notificationBtn) {
+        notificationBtn.addEventListener('click', async () => {
+            const permission = await Notification.requestPermission();
+            if (permission === 'granted') {
+                await subscribeUser();
+            }
+            updateButtonState();
+        });
     }
     
     // *** КЛЮЧЕВАЯ ЧАСТЬ: ГЛАВНАЯ ФУНКЦИЯ ИНИЦИАЛИЗАЦИИ ***
@@ -117,15 +127,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    if(notificationBtn) {
-        notificationBtn.addEventListener('click', async () => {
-            const permission = await Notification.requestPermission();
-            if (permission === 'granted') {
-                await subscribeUser();
-            }
-            updateButtonState();
-        });
-    }
+    
 
     async function subscribeUser() {
         if (!ticketId) {
@@ -136,10 +138,18 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const registration = await navigator.serviceWorker.ready;
             // Сначала пытаемся получить существующую подписку
-            let subscription = await registration.pushManager.subscribe({
+            let subscription = await registration.pushManager.getSubscription();
+            
+            // Если подписки нет, создаем новую
+            if (!subscription) {
+                console.log('Создаем новую подписку...');
+                subscription = await registration.pushManager.subscribe({
                     userVisibleOnly: true,
                     applicationServerKey: urlBase64ToUint8Array(vapidPublicKey)
                 });
+            } else {
+                console.log('Используем существующую подписку.');
+            }
 
             // Отправляем подписку и ID талона на сервер
             const response =  await fetch('/push-subscriptions', {

@@ -1,0 +1,92 @@
+<?php
+
+use App\Models\Service;
+use App\Models\Ticket;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
+use Illuminate\Support\Facades\DB;
+
+// DatabaseTruncation (а не RefreshDatabase): данные коммитятся в БД,
+// поэтому дочерние процессы-операторы их реально видят.
+uses(DatabaseTruncation::class);
+
+it('два параллельных вызова не назначают один тикет двум операторам', function () {
+    $service = Service::factory()->create();
+    Ticket::factory()->count(5)->create(['service_id' => $service->id]);
+
+    $operatorA = operator();
+    $operatorB = operator();
+
+    // Оба процесса стартуют одновременно и борются за первые тикеты.
+    [$processA, $pipesA] = startTicketGrabber($operatorA->id);
+    [$processB, $pipesB] = startTicketGrabber($operatorB->id);
+
+    $gotA = (int) stream_get_contents($pipesA[1]);
+    $gotB = (int) stream_get_contents($pipesB[1]);
+
+    fclose($pipesA[1]);
+    fclose($pipesB[1]);
+    proc_close($processA);
+    proc_close($processB);
+
+    expect($gotA)->toBeGreaterThan(0)
+        ->and($gotB)->toBeGreaterThan(0)
+        ->and($gotA)->not->toBe($gotB, 'Один тикет назначили двум операторам!');
+
+    $ticketA = Ticket::find($gotA);
+    $ticketB = Ticket::find($gotB);
+
+    expect($ticketA->operator_id)->toBe($operatorA->id)
+        ->and($ticketA->status)->toBe(Ticket::STATUS_IN_PROGRESS)
+        ->and($ticketB->operator_id)->toBe($operatorB->id)
+        ->and($ticketB->status)->toBe(Ticket::STATUS_IN_PROGRESS);
+});
+
+it('lockForUpdate блокирует второго оператора, пока первая транзакция не закоммичена', function () {
+    $service = Service::factory()->create();
+    $first = Ticket::factory()->create(['service_id' => $service->id]);
+    $second = Ticket::factory()->create(['service_id' => $service->id]);
+
+    $operatorA = operator();
+    $operatorB = operator();
+
+    $process = null;
+    $pipes = null;
+
+    DB::transaction(function () use ($first, $operatorA, $operatorB, &$process, &$pipes) {
+        // Оператор A захватил первый тикет, но ещё не закоммитил.
+        $locked = Ticket::whereKey($first->id)->lockForUpdate()->first();
+        $locked->operator_id = $operatorA->id;
+        $locked->status = Ticket::STATUS_IN_PROGRESS;
+        $locked->save();
+
+        // Оператор B пытается забрать тикет, пока строка заблокирована.
+        [$process, $pipes] = startTicketGrabber($operatorB->id);
+
+        // Даём процессу время дойти до блокировки и зависнуть на ней.
+        usleep(1_500_000);
+
+        expect(proc_get_status($process)['running'])->toBeTrue(
+            'Второй оператор должен ждать освобождения блокировки строки'
+        );
+    }); // Здесь транзакция коммитится — блокировка снимается.
+
+    try {
+        // После коммита B получает уже СЛЕДУЮЩИЙ тикет, а не захваченный A.
+        $gotB = (int) stream_get_contents($pipes[1]);
+
+        expect($gotB)->toBe($second->id)
+            ->and(Ticket::find($first->id)->operator_id)->toBe($operatorA->id)
+            ->and(Ticket::find($second->id)->operator_id)->toBe($operatorB->id);
+    } finally {
+        if ($process !== null && proc_get_status($process)['running']) {
+            proc_terminate($process);
+        }
+        if ($pipes !== null) {
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+        }
+        if ($process !== null) {
+            proc_close($process);
+        }
+    }
+});

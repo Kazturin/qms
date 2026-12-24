@@ -9,7 +9,7 @@
         <div class="flex flex-col">
             <div class="px-8 py-4">
                 <div>
-                    <img src="/logo.webp" class="w-60 mx-auto" alt="logo-text">
+                    <img src="{{ setting_url('logo', asset('logo.webp')) }}" class="w-60 mx-auto" alt="logo-text">
                 </div>
             </div>
             <div class="flex flex-col flex-1 items-center justify-center text-gray-100 text-5xl uppercase">

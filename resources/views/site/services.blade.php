@@ -3,7 +3,7 @@
     <div class="container m-auto h-full overflow-hidden">
         <div>
             <div class="text-center my-8">
-                <img class="w-40 lg:w-56 mx-auto" src="{{ asset('logo.webp') }}" alt="logo">
+                <img class="w-40 lg:w-56 mx-auto" src="{{ setting_url('logo', asset('logo.webp')) }}" alt="logo">
                 <div class="">
                     <div class="text-gray-700 text-4xl font-semibold text-center">
                         Электронды кезек

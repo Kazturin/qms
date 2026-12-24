@@ -23,5 +23,14 @@
     "Call": "Вызов следующего талона",
     "Terminate": "Завершить",
     "Number of invited coupons": "Количество приглашенных талонов",
-    "Current ticket": "Текущий талон"
+    "Current ticket": "Текущий талон",
+    "Site settings": "Настройки сайта",
+    "Branding": "Брендинг",
+    "Upload the logo and favicon used across the site.": "Загрузите логотип и favicon, которые используются на сайте.",
+    "Logo": "Логотип",
+    "Favicon": "Фавиконка (иконка вкладки)",
+    "PNG, JPG, SVG or WEBP. Max 5 MB. Recommended: transparent background.": "PNG, JPG, SVG или WEBP. Максимум 5 МБ. Рекомендуется прозрачный фон.",
+    "ICO, PNG or SVG. Max 1 MB.": "ICO, PNG или SVG. Максимум 1 МБ.",
+    "Save": "Сохранить",
+    "Saved": "Сохранено"
 }

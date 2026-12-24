@@ -2,11 +2,7 @@
 
 namespace App\Events;
 
-use App\Models\OperatorService;
 use App\Models\Ticket;
-use Illuminate\Broadcasting\Channel;
-use Illuminate\Broadcasting\InteractsWithSockets;
-use Illuminate\Broadcasting\PresenceChannel;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
@@ -14,28 +10,25 @@ use Illuminate\Queue\SerializesModels;
 
 class TicketCreatedEvent implements ShouldBroadcast
 {
-    use Dispatchable, InteractsWithSockets, SerializesModels;
+    use Dispatchable, SerializesModels;
 
     public Ticket $ticket;
 
-    /**
-     * Create a new event instance.
-     */
     public function __construct(Ticket $ticket)
     {
         $this->ticket = $ticket;
     }
 
-
-    public function broadcastOn()
+    public function broadcastOn(): PrivateChannel
     {
         return new PrivateChannel('private.ticket.created');
     }
 
-
-// public function broadcastAs(): string
-//     {
-//         return 'ticket.created';
-//     }
-
+    /**
+     * Короткое имя события на проводе (иначе — FQCN класса).
+     */
+    public function broadcastAs(): string
+    {
+        return 'ticket.created';
+    }
 }

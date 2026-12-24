@@ -20,10 +20,7 @@ class TicketsDisplay extends Component
     ];
 
     public function mount(){
-
         $this->tickets = $this->getTickets();
-
-      // dd(array_splice($this->tickets, 1 ));
     }
 
     public function render()
@@ -32,7 +29,6 @@ class TicketsDisplay extends Component
     }
 
     public function recordUpdated(){
-        //$this->test = $event;
         $this->tickets = $this->getTickets();
     }
 
@@ -48,12 +44,9 @@ class TicketsDisplay extends Component
 
     public function connected(){
         $this->connection = true;
-        
-    //    $this->emitSelf('refreshComponent');
     }
 
     public function disconnected(){
         $this->connection = false;
-    //    $this->emitSelf('refreshComponent');
     }
 }

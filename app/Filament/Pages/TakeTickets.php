@@ -4,12 +4,9 @@ namespace App\Filament\Pages;
 
 use App\Events\QueueUpdated;
 use App\Events\TicketCalled;
-use App\Events\TicketDisplayUpdatedEvent;
-use App\Events\TicketUpdatedEvent;
 use App\Models\Ticket;
 use App\Models\User;
 use Carbon\Carbon;
-use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\Auth;
@@ -39,7 +36,6 @@ class TakeTickets extends Page
 
 
     protected $listeners = ['record-updated' => 'recordUpdated'];
-    //  public bool $testBool;
 
     public static function shouldRegisterNavigation(): bool
     {
@@ -58,9 +54,7 @@ class TakeTickets extends Page
 
     public function mount()
     {
-        //     $this->testBool = in_array(auth()->user()->id,[5,2]);
         $this->allowServicesIds = Auth::user()->services->pluck('id')->toArray();
-     //   dd($this->allowServicesIds);
         $this->updateWaitingList();
         $this->ticketsCount = Ticket::where('operator_id', Auth::user()->id)->whereDate('created_at', Carbon::today())->count();
     }
@@ -80,54 +74,40 @@ class TakeTickets extends Page
 
             if (!$ticket) {
                 Notification::make()
-            ->title('Кезек бос')
-            ->success()
-            ->send();
-            }
-            else{
+                    ->title('Кезек бос')
+                    ->success()
+                    ->send();
+            } else {
                 // Назначаем оператора и меняем статус.
-            // Логику из boot() переносим сюда.
-            $ticket->operator_id = Auth::user()->id;
-            $ticket->status = Ticket::STATUS_IN_PROGRESS;
-            $ticket->save();
+                $ticket->operator_id = Auth::user()->id;
+                $ticket->status = Ticket::STATUS_IN_PROGRESS;
+                $ticket->save();
 
-                           
+                // Уведомляем владельца талона и обновляем очереди.
+                event(new TicketCalled($ticket));
 
-            // Отправляем событие и обновляем UI
-            // TicketUpdatedEvent::dispatch($ticket);
+                QueueUpdated::dispatch($ticket->service_id, [
+                    'number' => $ticket->number,
+                    'operator' => [
+                        'number' => $ticket->operator->number,
+                    ],
+                ]);
 
-        //    TicketCalled::dispatch($ticket);
+                $this->ticket = $ticket;
+                $this->ticketsCount++;
+                $this->invitation = true;
 
-            event(new TicketCalled($ticket));
-            //   event(new TicketCalled(ticket: $ticket));
-            event(new TicketDisplayUpdatedEvent([
-                'number' => $ticket->number,
-                'operator' => [
-                    'number' => $ticket->operator->number,
-                ],
-            ]));
-
-            QueueUpdated::dispatch($ticket->service_id);
-
-            $this->ticket = $ticket;
-            $this->ticketsCount++;
-            $this->invitation = true;
-
-            // Обновляем список тикетов в очереди
-            $this->recordUpdated();
+                // Обновляем список тикетов в очереди
+                $this->recordUpdated();
             }
-
-            
         }, 3);
-         
+
     }
 
     public function closeTicket()
     {
         $this->ticket = null;
         $this->invitation = false;
-        // $this->emit('refreshComponent');
-        //   $this->tickets = Ticket::whereIn('service_id',$this->allowServicesIds)->where('status',Ticket::STATUS_WAITING)->orderBy('id')->get();
     }
 
     public function recordUpdated()
@@ -136,12 +116,11 @@ class TakeTickets extends Page
     }
 
     protected function updateWaitingList(): void
-{
-    // Теперь запрос выглядит гораздо чище!
-    $this->tickets = Ticket::waitingForOperator($this->allowServicesIds)
+    {
+        $this->tickets = Ticket::waitingForOperator($this->allowServicesIds)
                            ->limit(20)
                            ->get();
-}
+    }
 
     public function getFirstTicket()
     {

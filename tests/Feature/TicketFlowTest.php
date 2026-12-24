@@ -1,8 +1,8 @@
 <?php
 
+use App\Events\QueueUpdated;
 use App\Events\TicketCalled;
 use App\Events\TicketCreatedEvent;
-use App\Events\TicketDisplayUpdatedEvent;
 use App\Filament\Pages\TakeTickets;
 use App\Models\Ticket;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -63,7 +63,10 @@ it('оператор вызывает первый тикет своей усл�
         TicketCalled::class,
         fn (TicketCalled $event) => $event->ticket->is($ticket),
     );
-    Event::assertDispatched(TicketDisplayUpdatedEvent::class);
+    Event::assertDispatched(
+        QueueUpdated::class,
+        fn (QueueUpdated $event) => $event->serviceId === $service->id && $event->calledTicket !== null,
+    );
 });
 
 it('архивация тикета убирает его из очереди ожидания', function () {

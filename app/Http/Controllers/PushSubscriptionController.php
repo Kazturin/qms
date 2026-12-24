@@ -20,7 +20,6 @@ class PushSubscriptionController extends Controller
 
         $ticket = Ticket::find($validated['subscribable_id']);
 
-    //    dd($ticket); // Debugging line to check if ticket is found
         if($ticket){
             $ticket->updatePushSubscription(
                 $validated['subscription']['endpoint'], 

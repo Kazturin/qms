@@ -62,27 +62,17 @@
     </div>
 
     @push('scripts')
-        <!-- <script src="/js/notification.js"></script> -->
-
         @vite(['resources/js/app.js'])
         <script type="module">
-
-            // window.Notifi.requestPermission();
-
             var allowIds = @json($allowServicesIds);
             console.log(allowIds);
 
             const channel = Echo.private('private.ticket.created');
-            const channel2 = Echo.channel('public.test.updated');
-            // if ('serviceWorker' in navigator) {
-            //     navigator.serviceWorker
-            //         .register('/sw.js')
-            // }
             let list = document.getElementById("body");
             let btn = document.getElementById('btn');
             channel.subscribed(()=>{
                 console.log('subscribed channel')
-            }).listen('TicketCreatedEvent',(event)=>{
+            }).listen('.ticket.created',(event)=>{
                 console.log(event);
                 if (allowIds.includes(event.ticket.service_id)){
                     Livewire.dispatch('record-updated');
@@ -94,32 +84,6 @@
                     }
                 }
             });
-
-            // channel2.subscribed(()=>{
-            //     console.log('subscribed channel2')
-            // }).listen('TicketUpdatedEvent',(event)=>{
-            //     if (allowIds.includes(event.ticket.service_id)){
-            //         Livewire.dispatch('record-updated');
-            //     }
-            // });
-
-            // Подписка на каналы по каждому разрешённому service_id
-    allowIds.forEach(serviceId => {
-        Echo.channel(`ticket.updated.${serviceId}`)
-            .subscribed(() => {
-                console.log(`Subscribed to ticket.updated.${serviceId}`);
-            })
-            .listen('TicketUpdatedEvent', (event) => {
-                console.log('Received update:', event);
-                Livewire.dispatch('record-updated');
-
-                // if (list.childElementCount === 0 && !btn.hasAttribute('disabled')) {
-                //     if (window.Notifi?.permission === "granted") {
-                //         new window.Notifi("Электронды кезек", { body: "Жаңа талон" });
-                //     }
-                // }
-            });
-    });
 
         </script>
 

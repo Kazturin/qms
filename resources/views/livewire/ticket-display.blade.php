@@ -226,7 +226,7 @@ document.addEventListener('DOMContentLoaded', () => {
             Echo.channel(`ticket.{{ $ticket_key }}`)
             .subscribed(() => {
                 console.log('Subscribed to ticket.{{ $ticket_key }}');
-            }).listen('TicketCalled', (e) => {
+            }).listen('.ticket.called', (e) => {
 
                     Livewire.dispatch('ticket-called');
                     Echo.leave('ticket.{{ $ticket_key }}');
@@ -237,7 +237,7 @@ document.addEventListener('DOMContentLoaded', () => {
             .subscribed(() => {
                 console.log('Subscribed to queue.{{ $ticket->service_id }}');
             })
-            .listen('QueueUpdated', (e) => {
+            .listen('.queue.updated', (e) => {
                 Livewire.dispatch('tickets-updated');
               //  const counterElement = document.getElementById('people-ahead-counter');
             });

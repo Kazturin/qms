@@ -77,9 +77,12 @@
         channel.subscribed(()=>{
             console.log('subscribed channel')
             Livewire.dispatch('connected');
-        }).listen('.updated',(event)=>{
+        }).listen('.queue.updated',(event)=>{
             Livewire.dispatch('record-updated');
-            audio.play();
+            // Звук только при вызове талона (когда в событии есть данные талона)
+            if (event && event.ticket) {
+                audio.play();
+            }
         });
 
         Echo.connector.pusher.connection.bind('error', () => {

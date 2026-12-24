@@ -7,6 +7,46 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Запуск в Docker (без локального PHP/Composer/Node)
+
+Требования: только Docker и Docker Compose.
+
+```bash
+cp .env.example .env        # если ещё нет .env
+docker compose up -d --build
+```
+
+Что произойдёт при первом старте (сервис `setup`, см. `docker/setup.sh`):
+- создастся `.env` (если его нет), сгенерируется `APP_KEY`;
+- выполнится `composer install` (кэш — в volume `composer-cache`);
+- применятся миграции и создастся symlink `public/storage`.
+
+После этого автоматически поднятся `app`, `worker`, `reverb`. При subsequent
+стартах `setup` выполняется быстро (проверяет `.env`, кэш composer'а, миграции).
+
+Сервисы:
+
+| Сервис  | Адрес                        | Описание                          |
+|---------|------------------------------|-----------------------------------|
+| app     | http://localhost:8000        | Laravel (artisan serve)           |
+| node    | http://localhost:5173        | Vite dev-server (JS/CSS)          |
+| reverb  | http://localhost:8080        | WebSocket (Reverb)                |
+| worker  | —                            | Обработка очереди (database)      |
+| mysql   | localhost:3306               | БД (бд: `qms`, user: `sail`, пароль: `secret`) |
+| redis   | localhost:6379               | Кэш/сессии                        |
+
+Полезные команды:
+
+```bash
+docker compose logs -f app        # логи приложения
+docker compose exec app sh       # shell внутри контейнера
+docker compose exec app php artisan <command>
+docker compose down               # остановить (данные в volumes сохраняются)
+docker compose down -v            # остановить и удалить данные БД
+```
+
+После остановки/запуска контейнеров фронтенд пересобирается автоматически (`npm install && npm run dev` в сервисе `node`).
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

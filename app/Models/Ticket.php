@@ -12,7 +12,7 @@ use NotificationChannels\WebPush\HasPushSubscriptions;
 
 class Ticket extends Model
 {
-    use Notifiable, HasPushSubscriptions;
+    use Notifiable, HasPushSubscriptions, HasFactory;
 
     protected $fillable = [
         'number',

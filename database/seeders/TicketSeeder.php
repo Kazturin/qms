@@ -1,0 +1,97 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Service;
+use App\Models\Ticket;
+use App\Models\User;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
+
+class TicketSeeder extends Seeder
+{
+    /**
+     * Demo tickets for today: a few in progress, some waiting in queue
+     * and an archive of tickets already served.
+     */
+    public function run(): void
+    {
+        $operators = User::role('Operator')->orderBy('number')->get();
+
+        if ($operators->isEmpty() || Service::count() === 0) {
+            $this->command?->warn('No operators or services found. Run other seeders first.');
+
+            return;
+        }
+
+        $services = Service::all();
+
+        // Tickets currently being served by operators.
+        $inProgress = 0;
+        foreach ($services as $service) {
+            $operatorsByService = User::role('Operator')
+                ->whereHas('services', fn ($query) => $query->where('services.id', $service->id))
+                ->get();
+
+            // One ticket per operator for this service, at most two.
+            foreach ($operatorsByService->take(2) as $operator) {
+                $this->createTicket($service, $operator, Ticket::STATUS_IN_PROGRESS);
+                $inProgress++;
+            }
+        }
+
+        // Tickets waiting in the queue for today.
+        $waiting = 0;
+        foreach ($services as $service) {
+            $count = fake()->numberBetween(2, 6);
+
+            for ($i = 0; $i < $count; $i++) {
+                $this->createTicket($service, null, Ticket::STATUS_WAITING);
+                $waiting++;
+            }
+        }
+
+        // Archive of tickets served earlier today.
+        $archived = 0;
+        foreach ($services as $service) {
+            $count = fake()->numberBetween(3, 8);
+
+            for ($i = 0; $i < $count; $i++) {
+                $operator = $operators->random();
+                $this->createTicket($service, $operator, Ticket::STATUS_ARCHIVED);
+                $archived++;
+            }
+        }
+
+        $this->command?->info(sprintf(
+            'Seeded tickets: %d in progress, %d waiting, %d archived.',
+            $inProgress,
+            $waiting,
+            $archived
+        ));
+    }
+
+    /**
+     * Create a single ticket with a per-service sequential number,
+     * mirroring the logic of SiteController::getTicketNumber().
+     */
+    private function createTicket(Service $service, ?User $operator, int $status): Ticket
+    {
+        $last = Ticket::where('service_id', $service->id)->orderByDesc('id')->first();
+        $current = $last ? (int) preg_replace('/[^0-9]/', '', $last->number) : 0;
+
+        $ticket = Ticket::create([
+            'number' => $service->abbreviation . ($current + 1),
+            'operator_id' => $operator?->id,
+            'status' => $status,
+            'service_id' => $service->id,
+            'key' => Str::random(20),
+        ]);
+
+        $ticket->forceFill([
+            'created_at' => now()->subMinutes(fake()->numberBetween(1, 240)),
+        ])->save();
+
+        return $ticket;
+    }
+}

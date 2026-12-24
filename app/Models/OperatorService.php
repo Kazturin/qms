@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 class OperatorService extends Model
 {
 
+    public $timestamps = false;
+
     protected $fillable = [
         'operator_id',
         'service_id'

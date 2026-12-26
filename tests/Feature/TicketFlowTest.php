@@ -16,7 +16,7 @@ it('создаёт тикет на публичном сайте и вещает
 
     $service = App\Models\Service::factory()->create(['abbreviation' => 'AB']);
 
-    $this->get(route('ticket-create', $service))->assertRedirect();
+    submitTicket($this, $service)->assertRedirect();
 
     $ticket = Ticket::sole();
 

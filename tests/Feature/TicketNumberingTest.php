@@ -10,9 +10,9 @@ uses(RefreshDatabase::class);
 it('нумерует тикеты в пределах услуги, начиная с 1', function () {
     $service = Service::factory()->create(['abbreviation' => 'AB']);
 
-    $this->get(route('ticket-create', $service));
-    $this->get(route('ticket-create', $service));
-    $this->get(route('ticket-create', $service));
+    submitTicket($this, $service);
+    submitTicket($this, $service);
+    submitTicket($this, $service);
 
     expect(Ticket::orderBy('id')->pluck('number')->all())
         ->toBe(['AB1', 'AB2', 'AB3']);
@@ -22,10 +22,10 @@ it('нумерует независимо для каждой услуги', fun
     $first = Service::factory()->create(['abbreviation' => 'A']);
     $second = Service::factory()->create(['abbreviation' => 'B']);
 
-    $this->get(route('ticket-create', $first));
-    $this->get(route('ticket-create', $second));
-    $this->get(route('ticket-create', $first));
-    $this->get(route('ticket-create', $second));
+    submitTicket($this, $first);
+    submitTicket($this, $second);
+    submitTicket($this, $first);
+    submitTicket($this, $second);
 
     expect(Ticket::orderBy('id')->pluck('number')->all())
         ->toBe(['A1', 'B1', 'A2', 'B2']);
@@ -39,7 +39,7 @@ it('продолжает нумерацию с последнего номера
         'last_number' => 42,
     ]);
 
-    $this->get(route('ticket-create', $service));
+    submitTicket($this, $service);
 
     expect(Ticket::latest('id')->first()->number)->toBe('AB43');
 });
@@ -54,7 +54,7 @@ it('архивные и удалённые тикеты не сбрасываю�
 
     // Счётчик ещё не создан: инициализируется по последнему номеру,
     // поэтому удаление/архивация тикетов нумерацию не сбрасывают.
-    $this->get(route('ticket-create', $service));
+    submitTicket($this, $service);
 
     expect(Ticket::latest('id')->first()->number)->toBe('AB8');
 });

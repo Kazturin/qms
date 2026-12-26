@@ -16,8 +16,11 @@ class Ticket extends Model
         'operator_id',
         'status',
         'service_id',
-        'key'
+        'key',
+        'confirmation_hash',
     ];
+
+    protected $hidden = ['confirmation_hash'];
 
     const STATUS_WAITING = 0;
     const STATUS_IN_PROGRESS =1;

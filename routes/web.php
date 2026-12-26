@@ -19,13 +19,18 @@ Route::post('admin/language', function () {
 Route::controller(SiteController::class)->group(function () {
     Route::get('/', 'services')->name('services');
     Route::get('/print', 'servicesPrint')->name('services-print');
-    Route::get('/ticket-create/{service}', 'ticketCreate')
-        ->middleware('throttle:10,1')
+    // QR ведёт на форму подтверждения без выпуска талона.
+    Route::get('/ticket-create/{service}', 'ticketCreateForm')
         ->name('ticket-create');
-    Route::any('/ticket/{key}', 'ticket')->name('ticket');
+
+    Route::post('/ticket-create/{service}', 'ticketCreate')
+        ->middleware('throttle:ticket-submit')
+        ->name('ticket-submit');
+
+    Route::get('/ticket/{key}', 'ticket')->name('ticket');
     Route::get('/display', 'display')->name('display');
 });
 
 Route::post('/push-subscriptions', [PushSubscriptionController::class, 'store'])
-    ->middleware('throttle:10,1');
+    ->middleware('throttle:10,1,push-subscribe');
 

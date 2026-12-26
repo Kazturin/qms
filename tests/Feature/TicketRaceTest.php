@@ -9,6 +9,48 @@ use Illuminate\Support\Facades\DB;
 // поэтому дочерние процессы-операторы их реально видят.
 uses(DatabaseTruncation::class);
 
+// DatabaseTruncation чистит таблицы ПЕРЕД каждым тестом, но после
+// последнего теста класса в БД остаются закоммичанные строки. RefreshDatabase
+// в других файлах откатывает только свои транзакции и этот мусор не уберёт —
+// тесты, идущие после этого файла, стартуют с «грязной» БД. Убираем за собой
+// (после каждого теста, пока приложение живо).
+afterEach(fn () => truncateDatabase());
+
+it('параллельный выпуск погашает одно подтверждение один раз и сохраняет нумерацию', function () {
+    $service = Service::factory()->create(['abbreviation' => 'AB']);
+
+    $processes = DB::transaction(function () use ($service) {
+        Service::whereKey($service->id)->lockForUpdate()->firstOrFail();
+
+        $processes = [
+            startTicketProcess('issue-ticket.php', [(string) $service->id, 'same-confirmation']),
+            startTicketProcess('issue-ticket.php', [(string) $service->id, 'same-confirmation']),
+            startTicketProcess('issue-ticket.php', [(string) $service->id, 'other-confirmation']),
+        ];
+
+        foreach ($processes as [$process, $pipes]) {
+            expect(trim((string) fgets($pipes[2])))->toBe('ready');
+        }
+
+        return $processes;
+    });
+
+    $ids = [];
+
+    foreach ($processes as [$process, $pipes]) {
+        $ids[] = (int) stream_get_contents($pipes[1]);
+        $error = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+
+        expect(proc_close($process))->toBe(0, $error);
+    }
+
+    expect($ids[0])->toBeGreaterThan(0)->toBe($ids[1])
+        ->and($ids[2])->toBeGreaterThan(0)->not->toBe($ids[0])
+        ->and(Ticket::orderBy('id')->pluck('number')->all())->toBe(['AB1', 'AB2']);
+});
+
 it('два параллельных вызова не назначают один тикет двум операторам', function () {
     $service = Service::factory()->create();
     Ticket::factory()->count(5)->create(['service_id' => $service->id]);

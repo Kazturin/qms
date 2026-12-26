@@ -1,104 +1,54 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Queue Management System (QMS)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A web-based electronic queue management system for service centers. Visitors join a queue by scanning a QR code, track their position in real time, and receive notifications when called.
 
-## Запуск в Docker (без локального PHP/Composer/Node)
+## Features
 
-Требования: только Docker и Docker Compose.
+- QR-based ticket issuance and live queue tracking.
+- Operator workspace with service-based FIFO ticket assignment.
+- Public display with real-time call history.
+- Administration panel with roles, service management, and daily statistics.
+- Web Push notifications and automatic end-of-day ticket expiration (configurable `TICKET_TIMEZONE`).
+
+## Engineering highlights
+
+- **Concurrency control** — database transactions and row-level locks prevent duplicate ticket numbers and simultaneous assignment of the same ticket to multiple operators.
+- **Idempotent ticket issuance** — confirmation tokens prevent duplicate tickets on repeated submissions.
+- **Service layer** — `TicketService` and `QueueManager` encapsulate queue operations, keeping controllers and UI components focused on presentation.
+- **Real-time synchronization** — Laravel Reverb and broadcast events update visitor, operator, and public displays.
+- **Security** — role-based access control, rate limiting, CSRF protection, and optional Cloudflare Turnstile verification.
+- **Automated testing** — Pest tests cover the ticket lifecycle, authorization, numbering, and concurrent requests using separate PHP processes.
+
+## Tech stack
+
+PHP 8.4 · Laravel 12 · Livewire 3 · Filament 3 · MySQL 8 · Redis · Laravel Reverb · Tailwind CSS · Vite · Pest · Docker Compose
+
+## Quick start
+
+Requires Docker and Docker Compose.
 
 ```bash
-cp .env.example .env        # если ещё нет .env
+cp .env.example .env
 docker compose up -d --build
+docker compose exec app php artisan db:seed
+docker compose exec app php artisan webpush:vapid
 ```
 
-Что произойдёт при первом старте (сервис `setup`, см. `docker/setup.sh`):
-- создастся `.env` (если его нет), сгенерируется `APP_KEY`;
-- выполнится `composer install` (кэш — в volume `composer-cache`);
-- применятся миграции и создастся symlink `public/storage`.
+| Interface | URL |
+| --- | --- |
+| Visitor | http://localhost:8000 |
+| Public display | http://localhost:8000/display |
+| Operator and admin panel | http://localhost:8000/admin |
 
-После этого автоматически поднимутся `app`, `worker`, `scheduler`, `reverb`. При subsequent
-стартах `setup` выполняется быстро (проверяет `.env`, кэш composer'а, миграции).
+Demo accounts (password `password` for both) are `admin@qms.local` and `operator1@qms.local`.
 
-Сервисы:
+## Testing
 
-| Сервис  | Адрес                        | Описание                          |
-|---------|------------------------------|-----------------------------------|
-| app     | http://localhost:8000        | Laravel (artisan serve)           |
-| node    | http://localhost:5173        | Vite dev-server (JS/CSS)          |
-| reverb  | http://localhost:8080        | WebSocket (Reverb)                |
-| worker  | —                            | Обработка очереди (database)      |
-| scheduler | —                         | Ежедневное закрытие очереди       |
-| mysql   | localhost:3306               | БД (бд: `qms`, user: `sail`, пароль: `secret`) |
-| redis   | localhost:6379               | Кэш/сессии                        |
-
-Полезные команды:
+Create a dedicated MySQL test database and run the test suite.
 
 ```bash
-docker compose logs -f app        # логи приложения
-docker compose exec app sh       # shell внутри контейнера
-docker compose exec app php artisan <command>
-docker compose down               # остановить (данные в volumes сохраняются)
-docker compose down -v            # остановить и удалить данные БД
+docker compose exec mysql mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS testing; GRANT ALL PRIVILEGES ON testing.* TO 'sail'@'%';"
+docker compose exec app php artisan test
 ```
 
-После остановки/запуска контейнеров фронтенд пересобирается автоматически (`npm install && npm run dev` в сервисе `node`).
-
-Рабочий день очереди определяется часовым поясом `TICKET_TIMEZONE` (по умолчанию `Asia/Almaty`). В полночь планировщик запускает `tickets:close-day` и переводит оставшиеся ожидающие и незавершённые талоны предыдущих дней в статус «Просрочен». При старте планировщика команда также выполняется на случай пропущенной ночи. Нумерация талонов остаётся сквозной.
-
-## About Laravel
-
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
-
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
-
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-## Laravel Sponsors
-
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
-
-### Premium Partners
-
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
-
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Use `DB_PASSWORD` from your `.env` when prompted.

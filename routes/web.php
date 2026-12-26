@@ -19,10 +19,13 @@ Route::post('admin/language', function () {
 Route::controller(SiteController::class)->group(function () {
     Route::get('/', 'services')->name('services');
     Route::get('/print', 'servicesPrint')->name('services-print');
-    Route::get('/ticket-create/{service}', 'ticketCreate')->name('ticket-create');
+    Route::get('/ticket-create/{service}', 'ticketCreate')
+        ->middleware('throttle:10,1')
+        ->name('ticket-create');
     Route::any('/ticket/{key}', 'ticket')->name('ticket');
     Route::get('/display', 'display')->name('display');
 });
 
-Route::post('/push-subscriptions', [PushSubscriptionController::class, 'store']);
+Route::post('/push-subscriptions', [PushSubscriptionController::class, 'store'])
+    ->middleware('throttle:10,1');
 

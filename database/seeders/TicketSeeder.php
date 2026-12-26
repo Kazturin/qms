@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\TicketStatusEnum;
 use App\Models\Service;
 use App\Models\Ticket;
 use App\Models\User;
@@ -12,7 +13,7 @@ class TicketSeeder extends Seeder
 {
     /**
      * Demo tickets for today: a few in progress, some waiting in queue
-     * and an archive of tickets already served.
+     * and tickets already served.
      */
     public function run(): void
     {
@@ -35,7 +36,7 @@ class TicketSeeder extends Seeder
 
             // One ticket per operator for this service, at most two.
             foreach ($operatorsByService->take(2) as $operator) {
-                $this->createTicket($service, $operator, Ticket::STATUS_IN_PROGRESS);
+                $this->createTicket($service, $operator, TicketStatusEnum::STATUS_IN_PROGRESS);
                 $inProgress++;
             }
         }
@@ -46,28 +47,28 @@ class TicketSeeder extends Seeder
             $count = fake()->numberBetween(2, 6);
 
             for ($i = 0; $i < $count; $i++) {
-                $this->createTicket($service, null, Ticket::STATUS_WAITING);
+                $this->createTicket($service, null, TicketStatusEnum::STATUS_WAITING);
                 $waiting++;
             }
         }
 
-        // Archive of tickets served earlier today.
-        $archived = 0;
+        // Tickets served earlier today.
+        $completed = 0;
         foreach ($services as $service) {
             $count = fake()->numberBetween(3, 8);
 
             for ($i = 0; $i < $count; $i++) {
                 $operator = $operators->random();
-                $this->createTicket($service, $operator, Ticket::STATUS_ARCHIVED);
-                $archived++;
+                $this->createTicket($service, $operator, TicketStatusEnum::STATUS_COMPLETED);
+                $completed++;
             }
         }
 
         $this->command?->info(sprintf(
-            'Seeded tickets: %d in progress, %d waiting, %d archived.',
+            'Seeded tickets: %d in progress, %d waiting, %d completed.',
             $inProgress,
             $waiting,
-            $archived
+            $completed
         ));
     }
 
@@ -75,7 +76,7 @@ class TicketSeeder extends Seeder
      * Create a single ticket with a per-service sequential number,
      * mirroring the numbering logic of App\Services\TicketService.
      */
-    private function createTicket(Service $service, ?User $operator, int $status): Ticket
+    private function createTicket(Service $service, ?User $operator, TicketStatusEnum $status): Ticket
     {
         $last = Ticket::where('service_id', $service->id)->orderByDesc('id')->first();
         $current = $last ? (int) preg_replace('/[^0-9]/', '', $last->number) : 0;
@@ -88,8 +89,11 @@ class TicketSeeder extends Seeder
             'key' => Str::random(20),
         ]);
 
+        $createdAt = now()->subMinutes(fake()->numberBetween(1, 240))->max(Ticket::startOfWorkday());
+
         $ticket->forceFill([
-            'created_at' => now()->subMinutes(fake()->numberBetween(1, 240)),
+            'created_at' => $createdAt,
+            'called_at' => $operator ? now()->subMinutes(fake()->numberBetween(0, 120))->max($createdAt) : null,
         ])->save();
 
         return $ticket;

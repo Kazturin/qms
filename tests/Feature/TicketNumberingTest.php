@@ -44,16 +44,16 @@ it('продолжает нумерацию с последнего номера
     expect(Ticket::latest('id')->first()->number)->toBe('AB43');
 });
 
-it('архивные и удалённые тикеты не сбрасывают нумерацию', function () {
+it('завершённые тикеты сохраняют сквозную нумерацию', function () {
     $service = Service::factory()->create(['abbreviation' => 'AB']);
 
-    Ticket::factory()->archived()->create([
+    Ticket::factory()->completed()->create([
         'service_id' => $service->id,
         'number' => 'AB7',
     ]);
 
     // Счётчик ещё не создан: инициализируется по последнему номеру,
-    // поэтому удаление/архивация тикетов нумерацию не сбрасывают.
+    // поэтому завершение тикетов нумерацию не сбрасывает.
     submitTicket($this, $service);
 
     expect(Ticket::latest('id')->first()->number)->toBe('AB8');

@@ -58,39 +58,36 @@ class TakeTickets extends Page
     public function mount()
     {
         $this->allowServicesIds = Auth::user()->services->pluck('id')->toArray();
-        $this->updateWaitingList();
-        $this->ticketsCount = $this->queue()->countServedToday(Auth::user()->id);
+        $this->recordUpdated();
     }
 
     public function getTicket()
     {
         $ticket = $this->queue()->callNext($this->allowServicesIds, Auth::user()->id);
+        $this->recordUpdated();
 
-        if (!$ticket) {
+        if (!$ticket && !$this->ticket) {
             Notification::make()
                 ->title('Кезек бос')
                 ->success()
                 ->send();
-
-            return;
         }
-
-        $this->ticket = $ticket;
-        $this->ticketsCount++;
-        $this->invitation = true;
-
-        // Обновляем список тикетов в очереди
-        $this->recordUpdated();
     }
 
     public function closeTicket()
     {
-        $this->ticket = null;
-        $this->invitation = false;
+        if ($this->ticket) {
+            $this->queue()->complete($this->ticket, Auth::id());
+        }
+
+        $this->recordUpdated();
     }
 
     public function recordUpdated()
     {
+        $this->ticket = $this->queue()->currentForOperator(Auth::id());
+        $this->invitation = $this->ticket !== null;
+        $this->ticketsCount = $this->queue()->countInvitedToday(Auth::id());
         $this->updateWaitingList();
     }
 

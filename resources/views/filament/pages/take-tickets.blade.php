@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    <div class="flex">
+    <div class="flex" wire:poll.30s="recordUpdated">
 
         <button id="btn" {{ $this->invitation ? 'disabled' : null }} wire:click="getTicket" class="px-4 py-2 bg-primary-600 rounded-md text-2xl  text-white mr-4 shadow-md disabled:cursor-not-allowed disabled:bg-primary-300">
             {{ __('Call') }}
@@ -47,7 +47,7 @@
                                 {{$item->service->name}}
                             </td>
                             <td class="px-4 py-3 text-sm">
-                                {{$item['created_at']}}
+                                {{ $item->created_at->timezone(config('tickets.timezone')) }}
                             </td>
                         </tr>
                     @endforeach
@@ -83,6 +83,10 @@
                        }
                     }
                 }
+            });
+
+            Echo.channel('ticket.display').listen('.queue.updated', () => {
+                Livewire.dispatch('record-updated');
             });
 
         </script>

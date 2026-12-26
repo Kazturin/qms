@@ -1,4 +1,4 @@
-<div>
+<div @if($ticket->isWaiting() || $ticket->isCalled()) wire:poll.30s="refreshPeopleAhead" @endif>
     @if(!$isConnected)
         <div class="fixed top-0 left-0 right-0 bg-red-600 text-white text-center p-2 z-50 animate-pulse">
             Соединение с сервером потеряно. Пытаемся переподключиться...
@@ -35,7 +35,7 @@
             Хабарландыру алу бұғатталған 🚫 (браузер параметрлерінде рұқсат етіңіз)
           </p>
         </div>
-          @else
+          @elseif($ticket->isCalled())
           <div class="mb-8 p-6 bg-green-100 rounded-xl border-4 border-green-500 animate-bounce-in">
             <p class="text-2xl sm:text-3xl text-green-800 font-bold mb-3">Сізді </p>
             <p class="text-3xl sm:text-4xl font-extrabold text-green-700">
@@ -43,11 +43,25 @@
             </p>
             <!-- <p class="text-lg sm:text-xl text-green-600 mt-4">Пожалуйста, подойдите.</p> -->
           </div>
+          @else
+          <div class="mb-8 p-6 bg-gray-100 rounded-xl text-gray-700 text-xl font-semibold">
+            @switch($ticket->status)
+                @case(\App\Enums\TicketStatusEnum::STATUS_COMPLETED)
+                    Қызмет көрсету аяқталды.
+                    @break
+                @case(\App\Enums\TicketStatusEnum::STATUS_CANCELLED)
+                    Талоннан бас тартылды.
+                    @break
+                @case(\App\Enums\TicketStatusEnum::STATUS_EXPIRED)
+                    Талонның мерзімі аяқталды. Жаңа талон алыңыз.
+                    @break
+            @endswitch
+          </div>
         @endif
         
 
         <div class="text-gray-500 text-sm sm:text-base mt-8 pt-4 border-t-2 border-gray-200">
-          <p> Берілген уақыт: {{ $ticket->created_at->format('d.m.Y H:i:s') }}</p>
+          <p> Берілген уақыт: {{ $ticket->created_at->timezone(config('tickets.timezone'))->format('d.m.Y H:i:s') }}</p>
         </div>
       </div>
     </div>
@@ -230,7 +244,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     Livewire.dispatch('ticket-called');
                     Echo.leave('ticket.{{ $ticket_key }}');
-                    Echo.leave('queue.{{ $ticket->service_id }}');
                 });
             
         Echo.channel(`queue.{{ $ticket->service_id }}`)

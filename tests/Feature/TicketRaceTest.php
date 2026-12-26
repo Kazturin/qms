@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\TicketStatusEnum;
 use App\Models\Service;
 use App\Models\Ticket;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
@@ -78,9 +79,33 @@ it('два параллельных вызова не назначают оди�
     $ticketB = Ticket::find($gotB);
 
     expect($ticketA->operator_id)->toBe($operatorA->id)
-        ->and($ticketA->status)->toBe(Ticket::STATUS_IN_PROGRESS)
+        ->and($ticketA->status)->toBe(TicketStatusEnum::STATUS_IN_PROGRESS)
+        ->and($ticketA->called_at)->not->toBeNull()
         ->and($ticketB->operator_id)->toBe($operatorB->id)
-        ->and($ticketB->status)->toBe(Ticket::STATUS_IN_PROGRESS);
+        ->and($ticketB->status)->toBe(TicketStatusEnum::STATUS_IN_PROGRESS)
+        ->and($ticketB->called_at)->not->toBeNull();
+});
+
+it('один оператор при параллельных вызовах получает только один текущий тикет', function () {
+    $service = Service::factory()->create();
+    Ticket::factory()->count(2)->create(['service_id' => $service->id]);
+    $operator = operator();
+
+    $processes = [startTicketGrabber($operator->id), startTicketGrabber($operator->id)];
+    $ids = [];
+
+    foreach ($processes as [$process, $pipes]) {
+        $ids[] = (int) stream_get_contents($pipes[1]);
+        $error = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+
+        expect(proc_close($process))->toBe(0, $error);
+    }
+
+    expect(array_filter($ids))->toHaveCount(1)
+        ->and(Ticket::where('status', TicketStatusEnum::STATUS_IN_PROGRESS)->count())->toBe(1)
+        ->and(Ticket::where('status', TicketStatusEnum::STATUS_WAITING)->count())->toBe(1);
 });
 
 it('lockForUpdate блокирует второго оператора, пока первая транзакция не закоммичена', function () {
@@ -98,7 +123,8 @@ it('lockForUpdate блокирует второго оператора, пока
         // Оператор A захватил первый тикет, но ещё не закоммитил.
         $locked = Ticket::whereKey($first->id)->lockForUpdate()->first();
         $locked->operator_id = $operatorA->id;
-        $locked->status = Ticket::STATUS_IN_PROGRESS;
+        $locked->status = TicketStatusEnum::STATUS_IN_PROGRESS;
+        $locked->called_at = now();
         $locked->save();
 
         // Оператор B пытается забрать тикет, пока строка заблокирована.

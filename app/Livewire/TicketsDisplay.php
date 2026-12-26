@@ -41,11 +41,12 @@ class TicketsDisplay extends Component
     }
 
     public function getTickets(){
-        return $this->queue()->activeForDisplay();
+        return $this->queue()->recentCallsForDisplay();
     }
 
     public function connected(){
         $this->connection = true;
+        $this->recordUpdated();
     }
 
     public function disconnected(){

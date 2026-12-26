@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 
+use App\Enums\TicketStatusEnum;
 use Filament\Models\Contracts\FilamentUser;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -57,7 +58,7 @@ class User extends Authenticatable implements FilamentUser
     }
 
     public function tickets():HasMany{
-        return $this->hasMany(Ticket::class,'operator_id','id')->where('status', Ticket::STATUS_IN_PROGRESS);
+        return $this->hasMany(Ticket::class,'operator_id','id')->issuedToday()->where('status', TicketStatusEnum::STATUS_IN_PROGRESS);
     }
 
     public function canAccessFilament(): bool

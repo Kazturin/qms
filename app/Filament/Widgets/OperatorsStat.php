@@ -2,12 +2,9 @@
 
 namespace App\Filament\Widgets;
 
-use App\Filament\Resources\PermissionResource;
+use App\Enums\TicketStatusEnum;
 use App\Models\Ticket;
-use App\Models\User;
-use Carbon\Carbon;
 use Filament\Widgets\ChartWidget;
-use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\DB;
 
 class OperatorsStat extends ChartWidget
@@ -15,7 +12,6 @@ class OperatorsStat extends ChartWidget
     protected static ?string $heading = 'Chart';
     protected static ?int $sort = 4;
     protected static ?string $maxHeight = '300px';
-    protected static ?string $pollingInterval = null;
     protected int|string|array $columnSpan = 1;
 
 
@@ -26,11 +22,10 @@ class OperatorsStat extends ChartWidget
 
     protected function getData(): array
     {
-        $query = DB::table('users')
-            ->join('tickets', 'users.id', '=', 'tickets.operator_id')
+        $query = Ticket::issuedToday()
+            ->join('users', 'users.id', '=', 'tickets.operator_id')
             ->select('users.name', DB::raw('count(*) as count'))
-            ->whereDate('tickets.created_at',Carbon::today())
-            ->where('tickets.status',Ticket::STATUS_IN_PROGRESS)
+            ->where('tickets.status',TicketStatusEnum::STATUS_COMPLETED)
             ->groupBy('users.name')
             ->orderBy('count','desc')
             ->limit(10)
@@ -40,7 +35,7 @@ class OperatorsStat extends ChartWidget
         return [
             'datasets' => [
                 [
-                    'label' => __('Accepted coupons'),
+                    'label' => __('Completed coupons'),
                     'data' => $query->pluck('count'),
                     'backgroundColor' => [
                         'rgba(54, 162, 235, .6)',

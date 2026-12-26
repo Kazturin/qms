@@ -21,7 +21,7 @@ docker compose up -d --build
 - выполнится `composer install` (кэш — в volume `composer-cache`);
 - применятся миграции и создастся symlink `public/storage`.
 
-После этого автоматически поднятся `app`, `worker`, `reverb`. При subsequent
+После этого автоматически поднимутся `app`, `worker`, `scheduler`, `reverb`. При subsequent
 стартах `setup` выполняется быстро (проверяет `.env`, кэш composer'а, миграции).
 
 Сервисы:
@@ -32,6 +32,7 @@ docker compose up -d --build
 | node    | http://localhost:5173        | Vite dev-server (JS/CSS)          |
 | reverb  | http://localhost:8080        | WebSocket (Reverb)                |
 | worker  | —                            | Обработка очереди (database)      |
+| scheduler | —                         | Ежедневное закрытие очереди       |
 | mysql   | localhost:3306               | БД (бд: `qms`, user: `sail`, пароль: `secret`) |
 | redis   | localhost:6379               | Кэш/сессии                        |
 
@@ -46,6 +47,8 @@ docker compose down -v            # остановить и удалить да�
 ```
 
 После остановки/запуска контейнеров фронтенд пересобирается автоматически (`npm install && npm run dev` в сервисе `node`).
+
+Рабочий день очереди определяется часовым поясом `TICKET_TIMEZONE` (по умолчанию `Asia/Almaty`). В полночь планировщик запускает `tickets:close-day` и переводит оставшиеся ожидающие и незавершённые талоны предыдущих дней в статус «Просрочен». При старте планировщика команда также выполняется на случай пропущенной ночи. Нумерация талонов остаётся сквозной.
 
 ## About Laravel
 

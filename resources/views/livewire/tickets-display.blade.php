@@ -1,4 +1,4 @@
-<div class="h-full">
+<div class="h-full" wire:poll.30s="recordUpdated">
     <audio class="hidden" src="/notify.mp3" id="audio"></audio>
     @if($connection==false)
         <div class="p-2 bg-red-500 text-white">
@@ -25,7 +25,7 @@
                         <div class="text-center">
                             <div class="bg-light-blue text-white py-3 px-28 rounded-lg">Терезе</div>
                             <div>
-                                <div class="text-9xl text-light-blue m-4">{{ $tickets[0]['operator']['number'] }}</div>
+                                <div class="text-9xl text-light-blue m-4">{{ $tickets[0]['operator']['number'] ?? '—' }}</div>
                             </div>
                         </div>
                     </div>
@@ -50,11 +50,11 @@
                 </thead>
                 <tbody class="bg-light-blue text-5xl">
                 @if(count($tickets)>0)
-                    @foreach(array_splice($tickets, 1 ) as $value)
+                    @foreach(array_slice($tickets, 1) as $value)
                         <tr animate-move wire:key="{{ $value['id'] }}" class="text-center">
                             <td class="w-1/3 py-3 px-4 border-white border-r-8">{{ $value['number']}}</td>
                             <td class="w-1/3 py-3 px-4">
-                                {{ $value['operator']['number']}}
+                                {{ $value['operator']['number'] ?? '—' }}
                             </td>
                         </tr>
                     @endforeach

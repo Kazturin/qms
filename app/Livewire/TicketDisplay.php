@@ -48,8 +48,7 @@ class TicketDisplay extends Component
     {
         if ($this->ticket) {
             $this->tickets()->cancel($this->ticket);
-
-            $this->ticket = null;
+            $this->refreshPeopleAhead();
         }
     }
 
@@ -62,6 +61,7 @@ class TicketDisplay extends Component
     public function markAsConnected()
     {
         $this->isConnected = true;
+        $this->refreshPeopleAhead();
     }
 
     #[On('connection-lost')]
@@ -73,19 +73,23 @@ class TicketDisplay extends Component
     #[On('ticket-called')]
     public function handleTicketCalled()
     {
-        $this->ticket->notify(new TicketCalledNotification($this->ticket));
-        $this->ticket->pushSubscriptions()->delete();
-
         $this->ticket->refresh();
+
+        if ($this->ticket->isCalled()) {
+            $this->ticket->notify(new TicketCalledNotification($this->ticket));
+            $this->ticket->pushSubscriptions()->delete();
+        }
     }
 
     #[On('tickets-updated')]
     public function refreshPeopleAhead()
     {
-        if (((int) $this->peopleAhead - 1) === 1) {
+        $previous = $this->peopleAhead;
+        $this->ticket->refresh();
+        unset($this->peopleAhead);
+
+        if ($this->ticket->isWaiting() && $previous > 1 && $this->peopleAhead === 1) {
             $this->ticket->notify(new PrepareForCallNotification($this->ticket));
         }
-
-        unset($this->peopleAhead);
     }
 }

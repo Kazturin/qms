@@ -2,10 +2,9 @@
 
 namespace App\Filament\Widgets;
 
+use App\Enums\TicketStatusEnum;
 use App\Models\Ticket;
-use Carbon\Carbon;
 use Filament\Widgets\ChartWidget;
-use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\DB;
 
 class TicketsStat extends ChartWidget
@@ -22,11 +21,10 @@ class TicketsStat extends ChartWidget
 
     protected function getData(): array
     {
-        $query = DB::table('services')
-            ->join('tickets', 'services.id', '=', 'tickets.service_id')
+        $query = Ticket::issuedToday()
+            ->join('services', 'services.id', '=', 'tickets.service_id')
             ->select('services.abbreviation', DB::raw('count(*) as count'))
-            ->whereDate('created_at',Carbon::today())
-            ->where('tickets.status',Ticket::STATUS_WAITING)
+            ->where('tickets.status',TicketStatusEnum::STATUS_WAITING)
             ->groupBy('services.abbreviation')
             ->orderBy('count','desc')
             ->limit(10)

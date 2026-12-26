@@ -42,6 +42,18 @@ services:
                 condition: service_completed_successfully
         command: php artisan queue:work --tries=3
 
+    # Ежедневное закрытие очереди
+    scheduler:
+        image: qms-app
+        restart: unless-stopped
+        volumes:
+            - '.:/var/www/html'
+            - 'composer-cache:/tmp/composer'
+        depends_on:
+            setup:
+                condition: service_completed_successfully
+        command: sh -c "php artisan tickets:close-day && exec php artisan schedule:work"
+
     # WebSocket-сервер Reverb
     reverb:
         image: qms-app

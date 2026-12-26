@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\TicketStatusEnum;
 use App\Filament\Resources\TicketResource\Pages;
 use App\Filament\Resources\TicketResource\RelationManagers;
 use App\Models\Ticket;
@@ -12,7 +13,7 @@ use Filament\Tables;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Carbon;
 
 class TicketResource extends Resource
 {
@@ -45,9 +46,10 @@ class TicketResource extends Resource
                     ->maxLength(10),
                 Forms\Components\TextInput::make('operator_id')
                     ->numeric(),
-                Forms\Components\TextInput::make('status')
-                    ->required()
-                    ->numeric(),
+                Forms\Components\Select::make('status')
+                    ->options(TicketStatusEnum::class)
+                    ->enum(TicketStatusEnum::class)
+                    ->required(),
                 Forms\Components\TextInput::make('service_id')
                     ->required()
                     ->numeric(),
@@ -64,13 +66,19 @@ class TicketResource extends Resource
                 Tables\Columns\TextColumn::make('service.name'),
                 Tables\Columns\TextColumn::make('number'),
                 Tables\Columns\TextColumn::make('operator.name'),
-                Tables\Columns\TextColumn::make('status'),
+                Tables\Columns\TextColumn::make('status')
+                    ->badge(),
                 Tables\Columns\TextColumn::make('created_at')
-                    ->dateTime(),
+                    ->dateTime(timezone: config('tickets.timezone')),
+                Tables\Columns\TextColumn::make('called_at')
+                    ->label(__('Called at'))
+                    ->dateTime(timezone: config('tickets.timezone')),
                 Tables\Columns\TextColumn::make('updated_at')
-                    ->dateTime(),
+                    ->dateTime(timezone: config('tickets.timezone')),
             ])
             ->filters([
+                Tables\Filters\SelectFilter::make('status')
+                    ->options(TicketStatusEnum::class),
                 Filter::make('created_at')
                     ->form([
                         Forms\Components\DatePicker::make('created_at'),
@@ -78,7 +86,14 @@ class TicketResource extends Resource
                         return $query
                             ->when(
                                 $data['created_at'],
-                                fn (Builder $query, $date): Builder => $query->whereDate('created_at', '=', $date),
+                                function (Builder $query, $date): Builder {
+                                    $start = Carbon::parse($date, config('tickets.timezone'))->startOfDay();
+                                    $end = $start->copy()->addDay();
+
+                                    return $query
+                                        ->where('created_at', '>=', $start->setTimezone(config('app.timezone')))
+                                        ->where('created_at', '<', $end->setTimezone(config('app.timezone')));
+                                },
                             );
                     })
             ])

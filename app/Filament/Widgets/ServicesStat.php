@@ -2,10 +2,9 @@
 
 namespace App\Filament\Widgets;
 
+use App\Enums\TicketStatusEnum;
 use App\Models\Ticket;
-use Carbon\Carbon;
 use Filament\Widgets\ChartWidget;
-use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\DB;
 
 class ServicesStat extends ChartWidget
@@ -17,16 +16,15 @@ class ServicesStat extends ChartWidget
 
     public function getHeading(): string
     {
-        return __('Accepted coupons');
+        return __('Completed coupons');
     }
 
     protected function getData(): array
     {
-        $query = DB::table('services')
-            ->join('tickets', 'services.id', '=', 'tickets.service_id')
+        $query = Ticket::issuedToday()
+            ->join('services', 'services.id', '=', 'tickets.service_id')
             ->select('services.abbreviation', DB::raw('count(*) as count'))
-            ->whereDate('created_at',Carbon::today())
-            ->where('tickets.status',Ticket::STATUS_IN_PROGRESS)
+            ->where('tickets.status',TicketStatusEnum::STATUS_COMPLETED)
             ->groupBy('services.abbreviation')
             ->orderBy('count','desc')
             ->limit(10)
@@ -35,7 +33,7 @@ class ServicesStat extends ChartWidget
         return [
             'datasets' => [
                 [
-                    'label' => __('Accepted coupons'),
+                    'label' => __('Completed coupons'),
                     'data' => $query->pluck('count'),
                     'backgroundColor' => [
                         'rgba(54, 162, 235, .6)',

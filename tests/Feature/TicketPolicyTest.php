@@ -1,8 +1,11 @@
 <?php
 
+use App\Enums\TicketStatusEnum;
+use App\Filament\Resources\TicketResource\Pages\EditTicket;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
 
@@ -47,4 +50,17 @@ it('свободный тикет (без оператора) недоступе
     $ticket = Ticket::factory()->create(); // status = WAITING, operator_id = null
 
     expect(operator()->can('view', $ticket))->toBeFalse();
+});
+
+it('форма редактирования отклоняет неизвестный статус', function () {
+    $operator = operator();
+    $ticket = Ticket::factory()->inProgress($operator)->create();
+    $this->actingAs($operator);
+
+    Livewire::test(EditTicket::class, ['record' => $ticket->getRouteKey()])
+        ->fillForm(['status' => '9'])
+        ->call('save')
+        ->assertHasFormErrors(['status' => \Illuminate\Validation\Rules\Enum::class]);
+
+    expect($ticket->fresh()->status)->toBe(TicketStatusEnum::STATUS_IN_PROGRESS);
 });

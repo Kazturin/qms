@@ -2,9 +2,13 @@
 
 namespace App\Models;
 
+use App\Enums\TicketStatusEnum;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 use NotificationChannels\WebPush\HasPushSubscriptions;
 
 class Ticket extends Model
@@ -18,14 +22,25 @@ class Ticket extends Model
         'service_id',
         'key',
         'confirmation_hash',
+        'called_at',
     ];
 
     protected $hidden = ['confirmation_hash'];
 
-    const STATUS_WAITING = 0;
-    const STATUS_IN_PROGRESS =1;
-    const STATUS_ARCHIVED = 2;
-    const STATUS_DELETED = 3;
+    protected function casts(): array
+    {
+        return [
+            'status' => TicketStatusEnum::class,
+            'called_at' => 'datetime',
+        ];
+    }
+
+    protected function calledAt(): Attribute
+    {
+        return Attribute::set(fn ($value) => $value === null
+            ? null
+            : $this->asDateTime($value)->copy()->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s.u'));
+    }
 
     public function operator(){
         return $this->hasOne(User::class,'id','operator_id');
@@ -37,12 +52,37 @@ class Ticket extends Model
 
     public function isWaiting(): bool
     {
-        return $this->operator_id === null && $this->status === self::STATUS_WAITING;
+        return $this->operator_id === null && $this->status === TicketStatusEnum::STATUS_WAITING;
     }
 
     public function isCalled(): bool
     {
-        return $this->operator_id !== null;
+        return $this->status === TicketStatusEnum::STATUS_IN_PROGRESS && $this->operator_id !== null;
+    }
+
+    public static function startOfWorkday(): Carbon
+    {
+        return now(config('tickets.timezone'))->startOfDay()->setTimezone(config('app.timezone'));
+    }
+
+    public function scopeIssuedToday(Builder $query): Builder
+    {
+        return $this->withinWorkday($query, 'tickets.created_at');
+    }
+
+    public function scopeCalledToday(Builder $query): Builder
+    {
+        return $this->withinWorkday($query, 'tickets.called_at');
+    }
+
+    private function withinWorkday(Builder $query, string $column): Builder
+    {
+        $start = self::startOfWorkday();
+        $end = $start->copy()->setTimezone(config('tickets.timezone'))->addDay()->setTimezone(config('app.timezone'));
+
+        return $query
+            ->where($column, '>=', $start)
+            ->where($column, '<', $end);
     }
 
     // public static function boot()

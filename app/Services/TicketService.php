@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\TicketStatusEnum;
 use App\Events\TicketCreatedEvent;
 use App\Events\QueueUpdated;
 use App\Models\Service;
@@ -40,7 +41,7 @@ class TicketService
             $ticket = Ticket::create([
                 'number' => $this->nextNumberFor($service),
                 'operator_id' => null,
-                'status' => Ticket::STATUS_WAITING,
+                'status' => TicketStatusEnum::STATUS_WAITING,
                 'service_id' => $service->id,
                 'key' => Str::random(20),
                 'confirmation_hash' => $confirmationHash,
@@ -53,21 +54,25 @@ class TicketService
     }
 
     /**
-     * Отмена талона посетителем: статус «удалён» + уведомление очередей.
+     * Отмена ожидающего талона посетителем с уведомлением очередей.
      */
     public function cancel(Ticket $ticket): void
     {
-        $ticket->status = Ticket::STATUS_DELETED;
-        $ticket->save();
+        $updated = Ticket::issuedToday()
+            ->whereKey($ticket->id)
+            ->whereNull('operator_id')
+            ->where('status', TicketStatusEnum::STATUS_WAITING)
+            ->update(['status' => TicketStatusEnum::STATUS_CANCELLED]);
 
-        QueueUpdated::dispatch($ticket->service_id);
+        if ($updated) {
+            QueueUpdated::dispatch($ticket->service_id);
+        }
     }
 
     /**
      * Сколько ожидающих тикетов той же услуги стоят перед данным.
-     * Очередь не сбрасывается ежедневно, поэтому сравниваем по id
-     * (порядку выдачи), а не по номеру — строковое сравнение номеров
-     * («A10» < «A9») неверен.
+     * Порядок выдачи определяется по id, поскольку строковое сравнение
+     * номеров («A10» < «A9») неверно.
      */
     public function peopleAhead(Ticket $ticket): int
     {
@@ -75,8 +80,9 @@ class TicketService
             return 0;
         }
 
-        return Ticket::where('service_id', $ticket->service_id)
-            ->where('status', Ticket::STATUS_WAITING)
+        return Ticket::issuedToday()
+            ->where('service_id', $ticket->service_id)
+            ->where('status', TicketStatusEnum::STATUS_WAITING)
             ->where('id', '<', $ticket->id)
             ->count();
     }

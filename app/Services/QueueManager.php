@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Enums\TicketStatusEnum;
 use App\Events\QueueUpdated;
 use App\Events\TicketCalled;
 use App\Models\Ticket;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -18,18 +20,20 @@ class QueueManager
 {
     /**
      * Назначает оператору первый ожидающий тикет его услуг.
-     * Возвращает тикет или null, если очередь пуста.
+     * Возвращает тикет или null, если очередь пуста либо оператор занят.
      *
-     * Очередь не сбрасывается ежедневно: нумерация талонов тоже
-     * непрерывна, поэтому фильтр по дате здесь убран (иначе очередь
-     * «замораживалась» бы на сутки, а номера продолжали расти).
-     *
-     * Строка блокируется (lockForUpdate) на время транзакции, поэтому
-     * параллельные вызовы не могут назначить один тикет двум операторам.
+     * Блокировки оператора и талона исключают параллельное назначение
+     * одного талона двум операторам и повторный вызов до завершения текущего.
      */
     public function callNext(array $serviceIds, int $operatorId): ?Ticket
     {
-        return DB::transaction(function () use ($serviceIds, $operatorId) {
+        $ticket = DB::transaction(function () use ($serviceIds, $operatorId) {
+            User::whereKey($operatorId)->lockForUpdate()->firstOrFail();
+
+            if ($this->currentForOperator($operatorId)) {
+                return null;
+            }
+
             $ticket = $this->firstWaitingQuery($serviceIds)
                 ->lockForUpdate() // Блокируем строку на время транзакции
                 ->first();
@@ -40,10 +44,14 @@ class QueueManager
 
             // Назначаем оператора и меняем статус.
             $ticket->operator_id = $operatorId;
-            $ticket->status = Ticket::STATUS_IN_PROGRESS;
+            $ticket->status = TicketStatusEnum::STATUS_IN_PROGRESS;
+            $ticket->called_at = now();
             $ticket->save();
 
-            // Уведомляем владельца талона и обновляем очереди.
+            return $ticket;
+        }, 3);
+
+        if ($ticket) {
             event(new TicketCalled($ticket));
 
             QueueUpdated::dispatch($ticket->service_id, [
@@ -52,9 +60,54 @@ class QueueManager
                     'number' => $ticket->operator->number,
                 ],
             ]);
+        }
 
-            return $ticket;
+        return $ticket;
+    }
+
+    public function currentForOperator(int $operatorId): ?Ticket
+    {
+        return Ticket::issuedToday()
+            ->where('operator_id', $operatorId)
+            ->where('status', TicketStatusEnum::STATUS_IN_PROGRESS)
+            ->oldest('id')
+            ->first();
+    }
+
+    public function complete(Ticket $ticket, int $operatorId): bool
+    {
+        $updated = Ticket::issuedToday()
+            ->whereKey($ticket->id)
+            ->where('operator_id', $operatorId)
+            ->where('status', TicketStatusEnum::STATUS_IN_PROGRESS)
+            ->update(['status' => TicketStatusEnum::STATUS_COMPLETED]);
+
+        if ($updated) {
+            QueueUpdated::dispatch($ticket->service_id);
+        }
+
+        return $updated > 0;
+    }
+
+    public function expirePreviousDays(): int
+    {
+        [$count, $serviceIds] = DB::transaction(function () {
+            $query = Ticket::whereIn('status', [
+                TicketStatusEnum::STATUS_WAITING,
+                TicketStatusEnum::STATUS_IN_PROGRESS,
+            ])->where('created_at', '<', Ticket::startOfWorkday());
+
+            $serviceIds = (clone $query)->lockForUpdate()->pluck('service_id')->unique();
+            $count = $query->update(['status' => TicketStatusEnum::STATUS_EXPIRED]);
+
+            return [$count, $serviceIds];
         }, 3);
+
+        foreach ($serviceIds as $serviceId) {
+            QueueUpdated::dispatch($serviceId);
+        }
+
+        return $count;
     }
 
     /**
@@ -76,37 +129,39 @@ class QueueManager
     }
 
     /**
-     * Сколько тикетов обслужил оператор сегодня (статистика дня).
+     * Сколько тикетов вызвал оператор за текущий рабочий день.
      */
-    public function countServedToday(int $operatorId): int
+    public function countInvitedToday(int $operatorId): int
     {
-        return Ticket::where('operator_id', $operatorId)
-            ->whereDate('created_at', now()->toDateString())
+        return Ticket::issuedToday()
+            ->where('operator_id', $operatorId)
             ->count();
     }
 
     /**
-     * Активные (в работе) тикеты для публичного табло.
+     * Последние вызовы текущего рабочего дня для публичного табло.
      */
-    public function activeForDisplay(int $limit = 11): array
+    public function recentCallsForDisplay(int $limit = 11): array
     {
-        return Ticket::where('status', Ticket::STATUS_IN_PROGRESS)
-            ->with('operator')
-            ->orderBy('updated_at', 'desc')
+        return Ticket::calledToday()
+            ->whereNotNull('operator_id')
+            ->with('operator:id,number')
+            ->orderByDesc('called_at')
+            ->orderByDesc('id')
             ->limit($limit)
-            ->get()
+            ->get(['id', 'number', 'operator_id', 'called_at'])
             ->toArray();
     }
 
     /**
      * Базовый запрос очереди ожидания: услуги, статус «ожидает»,
-     * по порядку выдачи. Без фильтра по дате — очередь живая.
+     * по порядку выдачи в пределах текущего рабочего дня.
      */
     protected function firstWaitingQuery(array $serviceIds)
     {
-        return Ticket::with('service')
+        return Ticket::issuedToday()->with('service')
             ->whereIn('service_id', $serviceIds)
-            ->where('status', Ticket::STATUS_WAITING)
+            ->where('status', TicketStatusEnum::STATUS_WAITING)
             ->orderBy('id');
     }
 }

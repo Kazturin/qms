@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Service;
+use App\Models\ServiceCounter;
 use App\Models\Ticket;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -30,10 +31,13 @@ it('нумерует независимо для каждой услуги', fun
         ->toBe(['A1', 'B1', 'A2', 'B2']);
 });
 
-it('продолжает нумерацию с последнего тикета услуги', function () {
+it('продолжает нумерацию с последнего номера счётчика услуги', function () {
     $service = Service::factory()->create(['abbreviation' => 'AB']);
 
-    Ticket::factory()->create(['service_id' => $service->id, 'number' => 'AB42']);
+    ServiceCounter::create([
+        'service_id' => $service->id,
+        'last_number' => 42,
+    ]);
 
     $this->get(route('ticket-create', $service));
 
@@ -48,6 +52,8 @@ it('архивные и удалённые тикеты не сбрасываю�
         'number' => 'AB7',
     ]);
 
+    // Счётчик ещё не создан: инициализируется по последнему номеру,
+    // поэтому удаление/архивация тикетов нумерацию не сбрасывают.
     $this->get(route('ticket-create', $service));
 
     expect(Ticket::latest('id')->first()->number)->toBe('AB8');

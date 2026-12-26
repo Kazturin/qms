@@ -41,7 +41,7 @@ class TicketsDisplay extends Component
     }
 
     public function getTickets(){
-        return $this->queue()->activeTodayForDisplay();
+        return $this->queue()->activeForDisplay();
     }
 
     public function connected(){

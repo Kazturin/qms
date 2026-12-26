@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Events\QueueUpdated;
 use App\Events\TicketCalled;
 use App\Models\Ticket;
-use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -18,8 +17,12 @@ use Illuminate\Support\Facades\DB;
 class QueueManager
 {
     /**
-     * Назначает оператору первый ожидающий тикет его услуг за сегодня.
+     * Назначает оператору первый ожидающий тикет его услуг.
      * Возвращает тикет или null, если очередь пуста.
+     *
+     * Очередь не сбрасывается ежедневно: нумерация талонов тоже
+     * непрерывна, поэтому фильтр по дате здесь убран (иначе очередь
+     * «замораживалась» бы на сутки, а номера продолжали расти).
      *
      * Строка блокируется (lockForUpdate) на время транзакции, поэтому
      * параллельные вызовы не могут назначить один тикет двум операторам.
@@ -55,7 +58,7 @@ class QueueManager
     }
 
     /**
-     * Ожидающие тикеты указанных услуг за сегодня (для списка оператора).
+     * Ожидающие тикеты указанных услуг (для списка оператора).
      */
     public function waitingTickets(array $serviceIds, int $limit = 20): Collection
     {
@@ -73,22 +76,21 @@ class QueueManager
     }
 
     /**
-     * Сколько тикетов обслужил оператор сегодня.
+     * Сколько тикетов обслужил оператор сегодня (статистика дня).
      */
     public function countServedToday(int $operatorId): int
     {
         return Ticket::where('operator_id', $operatorId)
-            ->whereDate('created_at', Carbon::today())
+            ->whereDate('created_at', now()->toDateString())
             ->count();
     }
 
     /**
-     * Активные (в работе) тикеты за сегодня для публичного табло.
+     * Активные (в работе) тикеты для публичного табло.
      */
-    public function activeTodayForDisplay(int $limit = 11): array
+    public function activeForDisplay(int $limit = 11): array
     {
         return Ticket::where('status', Ticket::STATUS_IN_PROGRESS)
-            ->whereDate('created_at', Carbon::today())
             ->with('operator')
             ->orderBy('updated_at', 'desc')
             ->limit($limit)
@@ -98,14 +100,13 @@ class QueueManager
 
     /**
      * Базовый запрос очереди ожидания: услуги, статус «ожидает»,
-     * созданные сегодня, по порядку выдачи.
+     * по порядку выдачи. Без фильтра по дате — очередь живая.
      */
     protected function firstWaitingQuery(array $serviceIds)
     {
         return Ticket::with('service')
             ->whereIn('service_id', $serviceIds)
             ->where('status', Ticket::STATUS_WAITING)
-            ->whereDate('created_at', Carbon::today())
             ->orderBy('id');
     }
 }

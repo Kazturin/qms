@@ -5,8 +5,9 @@ namespace App\Services;
 use App\Events\TicketCreatedEvent;
 use App\Events\QueueUpdated;
 use App\Models\Service;
+use App\Models\ServiceCounter;
 use App\Models\Ticket;
-use Carbon\Carbon;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -18,9 +19,9 @@ use Illuminate\Support\Str;
 class TicketService
 {
     /**
-     * Создаёт тикет для услуги: номер выдаётся по порядку в пределах
-     * услуги, строка последнего тикета блокируется на время транзакции,
-     * чтобы два параллельных запроса не получили один номер.
+     * Создаёт тикет для услуги. Номер выдаётся из таблицы-счётчика
+     * service_counters атомарным инкрементом, поэтому два параллельных
+     * запроса получают разные номера даже когда тикетов ещё нет.
      */
     public function create(Service $service): Ticket
     {
@@ -52,6 +53,9 @@ class TicketService
 
     /**
      * Сколько ожидающих тикетов той же услуги стоят перед данным.
+     * Очередь не сбрасывается ежедневно, поэтому сравниваем по id
+     * (порядку выдачи), а не по номеру — строковое сравнение номеров
+     * («A10» < «A9») неверен.
      */
     public function peopleAhead(Ticket $ticket): int
     {
@@ -61,29 +65,50 @@ class TicketService
 
         return Ticket::where('service_id', $ticket->service_id)
             ->where('status', Ticket::STATUS_WAITING)
-            ->where('number', '<', $ticket->number)
-            ->whereDate('created_at', Carbon::today())
+            ->where('id', '<', $ticket->id)
             ->count();
     }
 
     /**
-     * Номер следующего тикета услуги: префикс-аббревиатура + последний номер + 1.
-     * Вызывается только внутри транзакции create() с lockForUpdate().
+     * Номер следующего тикета услуги: префикс-аббревиатура + счётчик + 1.
+     *
+     * Инкремент last_number выполняется одним атомарным UPDATE
+     * (last_number = last_number + 1) с row-lock'ом строки счётчика:
+     * параллельные транзакции встают в очередь и получают разные номера.
+     * В отличие от чтения последнего тикета, работает и когда тикетов
+     * ещё не было вообще.
      */
     protected function nextNumberFor(Service $service): string
     {
-        // Блокируем строку последнего тикета услуги, пока не закоммитим транзакцию.
-        $last = Ticket::where('service_id', $service->id)
-            ->orderByDesc('id')
-            ->lockForUpdate()
-            ->first();
-
-        if ($last) {
-            $number = (int) preg_replace('/[^0-9]/', '', $last->number);
-
-            return $service->abbreviation . strval($number + 1);
+        try {
+            $counter = ServiceCounter::firstOrCreate(
+                ['service_id' => $service->id],
+                // Существующие услуги (созданные до внедрения счётчиков)
+                // продолжают нумерацию с последнего выпущенного номера.
+                ['last_number' => $this->lastIssuedNumber($service)],
+            );
+        } catch (QueryException) {
+            // Параллельный запрос уже создал строку счётчика (гонка на
+            // первом тикете услуги). Locking-read видит актуальную строку.
+            $counter = ServiceCounter::where('service_id', $service->id)
+                ->lockForUpdate()
+                ->firstOrFail();
         }
 
-        return $service->abbreviation . '1';
+        $counter->increment('last_number');
+
+        return $service->abbreviation . $counter->last_number;
+    }
+
+    /**
+     * Последний выпущенный номер услуги (для инициализации счётчика).
+     */
+    protected function lastIssuedNumber(Service $service): int
+    {
+        $last = Ticket::where('service_id', $service->id)
+            ->orderByDesc('id')
+            ->value('number');
+
+        return (int) preg_replace('/[^0-9]/', '', (string) $last);
     }
 }

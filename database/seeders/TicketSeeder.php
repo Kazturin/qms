@@ -73,7 +73,7 @@ class TicketSeeder extends Seeder
 
     /**
      * Create a single ticket with a per-service sequential number,
-     * mirroring the logic of SiteController::getTicketNumber().
+     * mirroring the numbering logic of App\Services\TicketService.
      */
     private function createTicket(Service $service, ?User $operator, int $status): Ticket
     {

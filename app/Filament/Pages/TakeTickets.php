@@ -2,15 +2,12 @@
 
 namespace App\Filament\Pages;
 
-use App\Events\QueueUpdated;
-use App\Events\TicketCalled;
 use App\Models\Ticket;
 use App\Models\User;
-use Carbon\Carbon;
+use App\Services\QueueManager;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 
 class TakeTickets extends Page
 {
@@ -33,9 +30,16 @@ class TakeTickets extends Page
 
     public bool $invitation = false;
 
-
-
     protected $listeners = ['record-updated' => 'recordUpdated'];
+
+    private ?QueueManager $queueManager = null;
+
+    // Livewire создаёт компонент через new, а не через контейнер,
+    // поэтому сервис разрешаем лениво (private-свойства не сериализуются).
+    private function queue(): QueueManager
+    {
+        return $this->queueManager ??= app(QueueManager::class);
+    }
 
     public static function shouldRegisterNavigation(): bool
     {
@@ -46,7 +50,6 @@ class TakeTickets extends Page
         return false;
     }
 
-
     public function getHeading(): string
     {
         return __('Acceptance of coupons');
@@ -56,52 +59,28 @@ class TakeTickets extends Page
     {
         $this->allowServicesIds = Auth::user()->services->pluck('id')->toArray();
         $this->updateWaitingList();
-        $this->ticketsCount = Ticket::where('operator_id', Auth::user()->id)->whereDate('created_at', Carbon::today())->count();
+        $this->ticketsCount = $this->queue()->countServedToday(Auth::user()->id);
     }
 
     public function getTicket()
     {
+        $ticket = $this->queue()->callNext($this->allowServicesIds, Auth::user()->id);
 
-        DB::transaction(function () {
-            // Найти и заблокировать первый доступный тикет для обновления
-            $ticket = Ticket::with('service')
-                ->whereIn('service_id', $this->allowServicesIds)
-                ->where('status', Ticket::STATUS_WAITING)
-                ->whereDate('created_at', Carbon::today())
-                ->orderBy('id')
-                ->lockForUpdate() // Блокируем строку на время транзакции
-                ->first();
+        if (!$ticket) {
+            Notification::make()
+                ->title('Кезек бос')
+                ->success()
+                ->send();
 
-            if (!$ticket) {
-                Notification::make()
-                    ->title('Кезек бос')
-                    ->success()
-                    ->send();
-            } else {
-                // Назначаем оператора и меняем статус.
-                $ticket->operator_id = Auth::user()->id;
-                $ticket->status = Ticket::STATUS_IN_PROGRESS;
-                $ticket->save();
+            return;
+        }
 
-                // Уведомляем владельца талона и обновляем очереди.
-                event(new TicketCalled($ticket));
+        $this->ticket = $ticket;
+        $this->ticketsCount++;
+        $this->invitation = true;
 
-                QueueUpdated::dispatch($ticket->service_id, [
-                    'number' => $ticket->number,
-                    'operator' => [
-                        'number' => $ticket->operator->number,
-                    ],
-                ]);
-
-                $this->ticket = $ticket;
-                $this->ticketsCount++;
-                $this->invitation = true;
-
-                // Обновляем список тикетов в очереди
-                $this->recordUpdated();
-            }
-        }, 3);
-
+        // Обновляем список тикетов в очереди
+        $this->recordUpdated();
     }
 
     public function closeTicket()
@@ -117,18 +96,11 @@ class TakeTickets extends Page
 
     protected function updateWaitingList(): void
     {
-        $this->tickets = Ticket::waitingForOperator($this->allowServicesIds)
-                           ->limit(20)
-                           ->get();
+        $this->tickets = $this->queue()->waitingTickets($this->allowServicesIds);
     }
 
     public function getFirstTicket()
     {
-        return Ticket::with('service')
-            ->whereIn('service_id', $this->allowServicesIds)
-            ->where('status', Ticket::STATUS_WAITING)
-            ->whereDate('created_at', Carbon::today())
-            ->orderBy('id')
-            ->first();
+        return $this->queue()->firstWaiting($this->allowServicesIds);
     }
 }

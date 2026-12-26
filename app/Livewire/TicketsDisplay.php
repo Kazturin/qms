@@ -2,8 +2,7 @@
 
 namespace App\Livewire;
 
-use App\Models\Ticket;
-use Carbon\Carbon;
+use App\Services\QueueManager;
 use Livewire\Component;
 
 class TicketsDisplay extends Component
@@ -11,6 +10,15 @@ class TicketsDisplay extends Component
     public $tickets = null;
 
     public $connection = false;
+
+    private ?QueueManager $queueManager = null;
+
+    // Livewire создаёт компонент через new, а не через контейнер,
+    // поэтому сервис разрешаем лениво (private-свойства не сериализуются).
+    private function queue(): QueueManager
+    {
+        return $this->queueManager ??= app(QueueManager::class);
+    }
 
     protected $listeners = [
         'record-updated' => 'recordUpdated',
@@ -33,13 +41,7 @@ class TicketsDisplay extends Component
     }
 
     public function getTickets(){
-        return Ticket::where('status',Ticket::STATUS_IN_PROGRESS)
-            ->whereDate('created_at',Carbon::today())
-            ->with('operator')
-            ->orderBy('updated_at','desc')
-            ->limit(11)
-            ->get()
-            ->toArray();
+        return $this->queue()->activeTodayForDisplay();
     }
 
     public function connected(){

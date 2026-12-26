@@ -2,11 +2,10 @@
 
 namespace App\Livewire;
 
-use App\Events\QueueUpdated;
 use App\Models\Ticket;
 use App\Notifications\PrepareForCallNotification;
 use App\Notifications\TicketCalledNotification;
-use Carbon\Carbon;
+use App\Services\TicketService;
 use Livewire\Component;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
@@ -19,6 +18,15 @@ class TicketDisplay extends Component
 
     public ?string $ticket_key = null;
 
+    private ?TicketService $ticketService = null;
+
+    // Livewire создаёт компонент через new, а не через контейнер,
+    // поэтому сервис разрешаем лениво (private-свойства не сериализуются).
+    private function tickets(): TicketService
+    {
+        return $this->ticketService ??= app(TicketService::class);
+    }
+
     public function mount(Ticket $ticket)
     {
         $this->ticket = $ticket;
@@ -28,25 +36,18 @@ class TicketDisplay extends Component
     #[Computed(persist: true)]
     public function peopleAhead()
     {
-        if (!$this->ticket || !$this->ticket->isWaiting()) {
+        if (!$this->ticket) {
             return 0;
         }
 
-        return Ticket::where('service_id', $this->ticket->service_id)
-            ->where('status', Ticket::STATUS_WAITING)
-            ->where('number', '<', $this->ticket->number)
-            ->whereDate('created_at', Carbon::today())
-            ->count();
+        return $this->tickets()->peopleAhead($this->ticket);
     }
 
     // Отмена талона без перезагрузки страницы
     public function cancelTicket()
     {
         if ($this->ticket) {
-            $this->ticket->status = Ticket::STATUS_DELETED;
-            $this->ticket->save();
-
-            QueueUpdated::dispatch($this->ticket->service_id);
+            $this->tickets()->cancel($this->ticket);
 
             $this->ticket = null;
         }

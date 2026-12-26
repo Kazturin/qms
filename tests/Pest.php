@@ -24,7 +24,7 @@ function operator(array|int $services = []): User
 
 /**
  * Запускает дочерний PHP-процесс, который пытается забрать первый
- * ожидающий тикет (тот же lockForUpdate, что и в TakeTickets::getTicket()).
+ * ожидающий тикет (тот же lockForUpdate, что и в QueueManager::callNext()).
  *
  * Возвращает [процесс, pipes] — читатель stdout: $pipes[1].
  */

@@ -2,9 +2,6 @@
 
 namespace App\Models;
 
-use Carbon\Carbon;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Notifications\Notifiable;
@@ -44,15 +41,6 @@ class Ticket extends Model
     {
         return $this->operator_id !== null;
     }
-
-    public function scopeWaitingForOperator(Builder $query, array $serviceIds): void
-{
-    $query->with('service')
-          ->whereIn('service_id', $serviceIds)
-          ->where('status', self::STATUS_WAITING) // Используем константу из модели
-          ->whereDate('created_at', Carbon::today())
-          ->orderBy('id');
-}
 
     // public static function boot()
     // {

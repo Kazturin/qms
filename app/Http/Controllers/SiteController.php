@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use App\Events\TicketCreatedEvent;
 use App\Models\Service;
 use App\Models\Ticket;
-use Illuminate\Support\Str;
+use App\Services\TicketService;
 
 class SiteController extends Controller
 {
+    public function __construct(
+        private readonly TicketService $ticketService,
+    ) {}
+
     public function services()
     {
         $services = Service::all();
@@ -23,15 +26,7 @@ class SiteController extends Controller
 
     public function ticketCreate(Service $service)
     {
-        $ticket = Ticket::create([
-            'number' => $this->getTicketNumber($service),
-            'operator_id' => null,
-            'status' => Ticket::STATUS_WAITING,
-            'service_id' => $service->id,
-            'key' => Str::random(20),
-        ]);
-
-        event(new TicketCreatedEvent($ticket));
+        $ticket = $this->ticketService->create($service);
 
         return redirect()->route('ticket', ['key' => $ticket->key]);
     }
@@ -49,25 +44,7 @@ class SiteController extends Controller
 
     public function display()
     {
-        $data = Ticket::where('status', Ticket::STATUS_IN_PROGRESS)
-            ->with('operator')
-            ->orderBy('updated_at', 'desc')
-            ->limit(10)
-            ->get()
-            ->toArray();
-
-        return view('site.display', compact('data'));
-    }
-
-    private function getTicketNumber(Service $service): string
-    {
-        $ticket = Ticket::where('service_id', $service->id)->orderByDesc('id')->first();
-
-        if ($ticket) {
-            $number = preg_replace('/[^0-9]/', '', $ticket->number);
-            return $service->abbreviation . strval($number + 1);
-        }
-
-        return $service->abbreviation . '1';
+        // Данные табло загружает Livewire-компонент <livewire:tickets-display>.
+        return view('site.display');
     }
 }
